@@ -26,7 +26,7 @@ public class HologramsHologramFactory implements HologramFactory {
 		Hologram hologram = new Hologram("MMOItems_" + UUID.randomUUID().toString(), loc);
 		hologramManager.addActiveHologram(hologram);
 		hologram.addLine(new TextLine(hologram, message));
-		Bukkit.getScheduler().scheduleSyncDelayedTask(MMOItems.plugin, () -> hologramManager.deleteHologram(hologram), 20);
+		SchedulerAdapter.get().runAtLocationLater(MMOItems.plugin, loc, () -> hologramManager.deleteHologram(hologram), 20);
 	} */
 
     @NotNull

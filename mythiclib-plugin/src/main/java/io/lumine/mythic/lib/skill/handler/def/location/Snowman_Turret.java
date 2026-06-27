@@ -8,6 +8,7 @@ import io.lumine.mythic.lib.skill.handler.BuiltinSkillHandler;
 import io.lumine.mythic.lib.skill.handler.SkillHandler;
 import io.lumine.mythic.lib.skill.result.def.LocationSkillResult;
 import io.lumine.mythic.lib.util.TemporaryHandler;
+import io.lumine.mythic.lib.util.scheduler.SchedulerAdapter;
 import io.lumine.mythic.lib.version.Sounds;
 import io.lumine.mythic.lib.version.VParticle;
 import io.lumine.mythic.lib.version.VPotionEffectType;
@@ -20,7 +21,6 @@ import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.entity.EntityDamageByEntityEvent;
 import org.bukkit.potion.PotionEffect;
-import org.bukkit.scheduler.BukkitRunnable;
 import org.jetbrains.annotations.NotNull;
 
 import java.util.ArrayList;
@@ -53,6 +53,9 @@ public class Snowman_Turret extends SkillHandler<LocationSkillResult> {
 
         private final double damage, duration, radiusSquared;
 
+        private int ti = 0;
+        private double j = 0;
+
         public Handler(SkillMetadata skillMeta, Location loc) {
             super(skillMeta.getCaster().getData());
 
@@ -66,45 +69,40 @@ public class Snowman_Turret extends SkillHandler<LocationSkillResult> {
             this.duration = Math.min(skillMeta.getParameter("duration") * 20, 300);
             this.radiusSquared = Math.pow(skillMeta.getParameter("radius"), 2);
 
-            runTask(runnable -> runnable.runTaskTimer(MythicLib.plugin, 0, 1));
+            run();
         }
 
-        @Override
-        protected BukkitRunnable newTask() {
-            return new BukkitRunnable() {
-                int ti = 0;
-                double j = 0;
+        private void run() {
+            if (ti++ > duration || UtilityMethods.isInvalidated(caster) || snowman.isDead()) {
+                Handler.this.closeAfter(3 * 20);
+                snowman.remove();
+                return;
+            }
 
-                public void run() {
-                    if (ti++ > duration || UtilityMethods.isInvalidated(caster) || snowman.isDead()) {
-                        Handler.this.closeAfter(3 * 20);
-                        snowman.remove();
+            j += Math.PI / 24 % (2 * Math.PI);
+            for (double k = 0; k < 3; k++)
+                VParticle.INSTANT_EFFECT.spawnSafeSpell(snowman.getLocation().add(
+                        Math.cos(j + k / 3 * 2 * Math.PI) * 1.3,
+                        1,
+                        Math.sin(j + k / 3 * 2 * Math.PI) * 1.3));
+            VParticle.INSTANT_EFFECT.spawnSafeSpell(snowman.getLocation().add(0, 1, 0), 1, 0, 0, 0, .2);
+
+            if (ti % 2 == 0)
+                for (Entity entity : UtilityMethods.getNearbyChunkEntities(snowman.getLocation()))
+                    if (!entity.equals(snowman) && UtilityMethods.canTarget(caster.getPlayer(), entity)
+                            && entity.getLocation().distanceSquared(snowman.getLocation()) < radiusSquared) {
+                        snowman.getWorld().playSound(snowman.getLocation(), Sounds.ENTITY_SNOWBALL_THROW, 1, 1.3f);
+
+                        // Throw snowball
+                        final var snowball = snowman.launchProjectile(Snowball.class);
+                        snowball.setVelocity(entity.getLocation().add(0, entity.getHeight() / 2, 0).toVector()
+                                .subtract(snowman.getLocation().add(0, 1, 0).toVector()).normalize().multiply(1.3));
+                        Handler.this.entities.add(snowball.getUniqueId());
+
+                        break;
                     }
 
-                    j += Math.PI / 24 % (2 * Math.PI);
-                    for (double k = 0; k < 3; k++)
-                        VParticle.INSTANT_EFFECT.spawnSafeSpell(snowman.getLocation().add(
-                                Math.cos(j + k / 3 * 2 * Math.PI) * 1.3,
-                                1,
-                                Math.sin(j + k / 3 * 2 * Math.PI) * 1.3));
-                    VParticle.INSTANT_EFFECT.spawnSafeSpell(snowman.getLocation().add(0, 1, 0), 1, 0, 0, 0, .2);
-
-                    if (ti % 2 == 0)
-                        for (Entity entity : UtilityMethods.getNearbyChunkEntities(snowman.getLocation()))
-                            if (!entity.equals(snowman) && UtilityMethods.canTarget(caster.getPlayer(), entity)
-                                    && entity.getLocation().distanceSquared(snowman.getLocation()) < radiusSquared) {
-                                snowman.getWorld().playSound(snowman.getLocation(), Sounds.ENTITY_SNOWBALL_THROW, 1, 1.3f);
-
-                                // Throw snowball
-                                final var snowball = snowman.launchProjectile(Snowball.class);
-                                snowball.setVelocity(entity.getLocation().add(0, entity.getHeight() / 2, 0).toVector()
-                                        .subtract(snowman.getLocation().add(0, 1, 0).toVector()).normalize().multiply(1.3));
-                                Handler.this.entities.add(snowball.getUniqueId());
-
-                                break;
-                            }
-                }
-            };
+            SchedulerAdapter.get().runAtLocationLater(MythicLib.plugin, snowman.getLocation(), this::run, 1);
         }
 
         @Override

@@ -1,7 +1,7 @@
 package io.lumine.mythic.lib.listener.option;
 
 import io.lumine.mythic.lib.MythicLib;
-import org.bukkit.Bukkit;
+import io.lumine.mythic.lib.util.scheduler.SchedulerAdapter;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.Listener;
@@ -26,7 +26,7 @@ public class HealthScale implements Listener {
     @EventHandler
     private void onJoin(PlayerJoinEvent event) {
         Player player = event.getPlayer();
-        Bukkit.getScheduler().runTaskLater(MythicLib.plugin, () -> {
+        SchedulerAdapter.get().runAtEntityLater(MythicLib.plugin, player, () -> {
             player.setHealthScaled(true);
             player.setHealthScale(scale);
         }, delay);
@@ -67,7 +67,7 @@ public void onEnable() {
 @EventHandler
 private void onJoin(PlayerJoinEvent event) {
     Player player = event.getPlayer();
-    Bukkit.getScheduler().runTaskLater(MythicLib.plugin, () -> {
+    SchedulerAdapter.get().runAtEntityLater(MythicLib.plugin, player, () -> {
         player.setHealthScaled(true);
         player.setHealthScale(scale);
     }, delay);

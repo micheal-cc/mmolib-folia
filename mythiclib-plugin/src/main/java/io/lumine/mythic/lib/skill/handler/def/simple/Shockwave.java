@@ -1,11 +1,12 @@
 package io.lumine.mythic.lib.skill.handler.def.simple;
 
+import io.lumine.mythic.lib.MythicLib;
 import io.lumine.mythic.lib.UtilityMethods;
 import io.lumine.mythic.lib.skill.SkillMetadata;
 import io.lumine.mythic.lib.skill.handler.BuiltinSkillHandler;
 import io.lumine.mythic.lib.skill.handler.SkillHandler;
 import io.lumine.mythic.lib.skill.result.def.SimpleSkillResult;
-import io.lumine.mythic.lib.util.TemporaryHandler;
+import io.lumine.mythic.lib.util.scheduler.SchedulerAdapter;
 import io.lumine.mythic.lib.version.Sounds;
 import io.lumine.mythic.lib.version.VParticle;
 import org.bukkit.EntityEffect;
@@ -14,7 +15,6 @@ import org.bukkit.Material;
 import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.Player;
-import org.bukkit.scheduler.BukkitRunnable;
 import org.bukkit.util.Vector;
 import org.jetbrains.annotations.NotNull;
 
@@ -39,17 +39,15 @@ public class Shockwave extends SkillHandler<SimpleSkillResult> {
 
         Player caster = skillMeta.getCaster().getPlayer();
 
-        TemporaryHandler.timerTask(skillMeta.getCaster().getData(), 1, handler -> new BukkitRunnable() {
+        new Object() {
             final Vector vec = caster.getEyeLocation().getDirection().setY(0);
             final Location loc = caster.getLocation();
             final List<Integer> hit = new ArrayList<>();
             int ti = 0;
 
-            public void run() {
-                if (++ti >= Math.min(20, length)) {
-                    handler.close();
+            void run() {
+                if (++ti >= Math.min(20, length))
                     return;
-                }
 
                 loc.add(vec);
 
@@ -62,7 +60,9 @@ public class Shockwave extends SkillHandler<SimpleSkillResult> {
                         ent.playEffect(EntityEffect.HURT);
                         ent.setVelocity(ent.getVelocity().setY(.4 * knockUp));
                     }
+
+                SchedulerAdapter.get().runAtLocationLater(MythicLib.plugin, loc, this::run, 1);
             }
-        });
+        }.run();
     }
 }

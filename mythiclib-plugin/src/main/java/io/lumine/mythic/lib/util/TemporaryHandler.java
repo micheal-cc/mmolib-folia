@@ -3,13 +3,14 @@ package io.lumine.mythic.lib.util;
 import io.lumine.mythic.lib.MythicLib;
 import io.lumine.mythic.lib.api.player.MMOPlayerData;
 import io.lumine.mythic.lib.util.lang3.Validate;
+import io.lumine.mythic.lib.util.scheduler.ScheduledTaskWrapper;
+import io.lumine.mythic.lib.util.scheduler.SchedulerAdapter;
 import org.bukkit.Bukkit;
 import org.bukkit.event.Event;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.HandlerList;
 import org.bukkit.event.Listener;
 import org.bukkit.plugin.java.JavaPlugin;
-import org.bukkit.scheduler.BukkitRunnable;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -17,7 +18,6 @@ import java.lang.reflect.Method;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
-import java.util.function.Consumer;
 import java.util.function.Function;
 
 public abstract class TemporaryHandler implements Listener {
@@ -49,7 +49,7 @@ public abstract class TemporaryHandler implements Listener {
      * for instance. This is purely optional.
      */
     @Nullable
-    private BukkitRunnable runnable;
+    private ScheduledTaskWrapper task;
 
     public TemporaryHandler(@NotNull HandlerList... handlerLists) {
         this(MythicLib.plugin, handlerLists);
@@ -105,9 +105,9 @@ public abstract class TemporaryHandler implements Listener {
         open = false;
         if (!fromSession && this.attachedPlayer != null) this.attachedPlayer.removeTemporaryHandler(this);
         onClose();
-        if (runnable != null && !runnable.isCancelled()) {
-            runnable.cancel();
-            runnable = null;
+        if (task != null && !task.isCancelled()) {
+            task.cancel();
+            task = null;
         }
         for (HandlerList list : handlerLists) list.unregister(this);
         return true;
@@ -119,20 +119,20 @@ public abstract class TemporaryHandler implements Listener {
      * @param duration Delay before un-registration
      */
     public void closeAfter(long duration) {
-        Bukkit.getScheduler().runTaskLater(MythicLib.plugin, this::close, duration);
+        SchedulerAdapter.get().runTaskLater(MythicLib.plugin, this::close, duration);
     }
 
-    public void runTask(@NotNull Consumer<BukkitRunnable> action) {
-        Validate.isTrue(this.runnable == null, "Runnable already registered");
+    public void runTask(@NotNull Function<Runnable, ScheduledTaskWrapper> scheduler) {
+        Validate.isTrue(this.task == null, "Task already registered");
 
-        this.runnable = Objects.requireNonNull(newTask(), "#newTask() returned null");
-        action.accept(runnable);
+        final Runnable body = Objects.requireNonNull(newTask(), "#newTask() returned null");
+        this.task = scheduler.apply(body);
     }
 
     //region To be overridden
 
     @Nullable
-    protected BukkitRunnable newTask() {
+    protected Runnable newTask() {
         // Must be overridden if used
         return null;
     }
@@ -157,21 +157,21 @@ public abstract class TemporaryHandler implements Listener {
     @NotNull
     public static TemporaryHandler timerTask(@NotNull MMOPlayerData attachedPlayer,
                                              long taskPeriod,
-                                             @NotNull Function<TemporaryHandler, BukkitRunnable> task) {
-        return task(attachedPlayer, runnable -> runnable.runTaskTimer(MythicLib.plugin, 0, taskPeriod), task);
+                                             @NotNull Function<TemporaryHandler, Runnable> task) {
+        return task(attachedPlayer, body -> SchedulerAdapter.get().runTaskTimer(MythicLib.plugin, body, 0, taskPeriod), task);
     }
 
     @NotNull
     public static TemporaryHandler task(@NotNull MMOPlayerData attachedPlayer,
-                                        @NotNull Consumer<BukkitRunnable> taskAction,
-                                        @NotNull Function<TemporaryHandler, BukkitRunnable> task) {
+                                        @NotNull Function<Runnable, ScheduledTaskWrapper> scheduler,
+                                        @NotNull Function<TemporaryHandler, Runnable> task) {
         TemporaryHandler handler = new TemporaryHandler(attachedPlayer) {
             @Override
-            protected BukkitRunnable newTask() {
+            protected Runnable newTask() {
                 return task.apply(this);
             }
         };
-        handler.runTask(taskAction);
+        handler.runTask(scheduler);
         return handler;
     }
 

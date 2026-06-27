@@ -15,7 +15,7 @@ import org.bukkit.Particle;
 import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.LivingEntity;
-import org.bukkit.scheduler.BukkitRunnable;
+import io.lumine.mythic.lib.util.scheduler.SchedulerAdapter;
 import org.jetbrains.annotations.NotNull;
 
 import java.util.List;
@@ -46,26 +46,54 @@ public class Combo_Attack extends SkillHandler<TargetSkillResult> {
         playEffect(target);
         skillMeta.getCaster().attack(target, damage, damageTypes);
 
-        TemporaryHandler.task(skillMeta.getCaster().getData(),
-                runnable -> runnable.runTaskTimer(MythicLib.plugin, ATTACK_PERIOD, ATTACK_PERIOD),
-                handler -> new BukkitRunnable() {
-                    int counter = 1;
-
-                    @Override
-                    public void run() {
-                        if (counter++ >= count || target.isDead()) {
-                            handler.close();
-                            return;
-                        }
-
-                        playEffect(target);
-                        MythicLib.plugin.getDamage().registerAttack(new AttackMetadata(new DamageMetadata(damage, damageTypes), target, skillMeta.getCaster()), true, true);
-                    }
-                });
+        new ComboTask(target, count, damage, skillMeta, this).start();
     }
 
     private void playEffect(Entity target) {
         target.getWorld().playSound(target.getLocation(), Sounds.ENTITY_PLAYER_ATTACK_KNOCKBACK, 1, 2);
         target.getWorld().spawnParticle(Particle.CRIT, target.getLocation().add(0, target.getHeight() / 2, 0), 24, 0, 0, 0, .7);
+    }
+
+    private static class ComboTask extends TemporaryHandler {
+        private final LivingEntity target;
+        private final int count;
+        private final double damage;
+        private final SkillMetadata skillMeta;
+        private final Combo_Attack handler;
+        private int counter = 1;
+        private boolean cancelled;
+
+        ComboTask(LivingEntity target, int count, double damage, SkillMetadata skillMeta, Combo_Attack handler) {
+            super(skillMeta.getCaster().getData());
+
+            this.target = target;
+            this.count = count;
+            this.damage = damage;
+            this.skillMeta = skillMeta;
+            this.handler = handler;
+        }
+
+        @Override
+        protected void onClose() {
+            cancelled = true;
+        }
+
+        private void start() {
+            SchedulerAdapter.get().runAtEntityLater(MythicLib.plugin, target, this::tick, ATTACK_PERIOD);
+        }
+
+        private void tick() {
+            if (cancelled) return;
+
+            if (counter++ >= count || target.isDead()) {
+                close();
+                return;
+            }
+
+            handler.playEffect(target);
+            MythicLib.plugin.getDamage().registerAttack(new AttackMetadata(new DamageMetadata(damage, handler.damageTypes), target, skillMeta.getCaster()), true, true);
+
+            SchedulerAdapter.get().runAtEntityLater(MythicLib.plugin, target, this::tick, ATTACK_PERIOD);
+        }
     }
 }

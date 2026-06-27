@@ -8,7 +8,7 @@ import io.lumine.mythic.lib.skill.handler.BuiltinSkillHandler;
 import io.lumine.mythic.lib.skill.handler.SkillHandler;
 import io.lumine.mythic.lib.skill.result.def.SimpleSkillResult;
 import io.lumine.mythic.lib.util.NoClipItem;
-import io.lumine.mythic.lib.util.TemporaryHandler;
+import io.lumine.mythic.lib.util.scheduler.SchedulerAdapter;
 import io.lumine.mythic.lib.version.Sounds;
 import io.lumine.mythic.lib.version.VParticle;
 import org.bukkit.Material;
@@ -18,7 +18,6 @@ import org.bukkit.entity.LivingEntity;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.SkullMeta;
-import org.bukkit.scheduler.BukkitRunnable;
 import org.jetbrains.annotations.NotNull;
 
 import java.util.List;
@@ -71,13 +70,12 @@ public class Present_Throw extends SkillHandler<SimpleSkillResult> {
         final double trajRatio = item.getEntity().getVelocity().getX() / item.getEntity().getVelocity().getZ();
         caster.getWorld().playSound(caster.getLocation(), Sounds.ENTITY_SNOWBALL_THROW, 1, 0);
 
-        TemporaryHandler.timerTask(skillMeta.getCaster().getData(), 1, handler -> new BukkitRunnable() {
+        new Object() {
             int ti = 0;
 
-            public void run() {
+            void run() {
                 if (ti++ > 70 || item.getEntity().isDead()) {
                     item.close();
-                    handler.close();
                     return;
                 }
 
@@ -90,9 +88,11 @@ public class Present_Throw extends SkillHandler<SimpleSkillResult> {
                         if (entity.getLocation().distanceSquared(item.getEntity().getLocation()) < radiusSquared && UtilityMethods.canTarget(caster, entity))
                             skillMeta.getCaster().attack((LivingEntity) entity, damage, damageTypes);
                     item.close();
-                    handler.close();
+                    return;
                 }
+
+                SchedulerAdapter.get().runAtLocationLater(MythicLib.plugin, item.getEntity().getLocation(), this::run, 1);
             }
-        });
+        }.run();
     }
 }

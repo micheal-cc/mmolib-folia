@@ -9,6 +9,7 @@ import io.lumine.mythic.lib.skill.handler.BuiltinSkillHandler;
 import io.lumine.mythic.lib.skill.handler.SkillHandler;
 import io.lumine.mythic.lib.skill.result.def.VectorSkillResult;
 import io.lumine.mythic.lib.util.TemporaryHandler;
+import io.lumine.mythic.lib.util.scheduler.SchedulerAdapter;
 import io.lumine.mythic.lib.version.Sounds;
 import org.bukkit.Location;
 import org.bukkit.configuration.ConfigurationSection;
@@ -19,10 +20,8 @@ import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.entity.EntityDamageByEntityEvent;
-import org.bukkit.scheduler.BukkitRunnable;
 import org.bukkit.util.Vector;
 import org.jetbrains.annotations.NotNull;
-import org.jetbrains.annotations.Nullable;
 
 import java.util.HashSet;
 import java.util.List;
@@ -68,18 +67,7 @@ public class Corrupted_Fangs extends SkillHandler<VectorSkillResult> {
             this.fangAmount = (int) skillMetadata.getParameter("fangs");
             this.dir = normalize(dir.setY(0)).multiply(2);
 
-            runTask(runnable -> runnable.runTaskTimer(MythicLib.plugin, 0, 1));
-        }
-
-        private Vector normalize(Vector vec) {
-            final var lengthSquared = vec.lengthSquared();
-            if (lengthSquared == 0) return new Vector(1, 0, 0);
-            return vec.multiply(1 / Math.sqrt(lengthSquared));
-        }
-
-        @Override
-        protected @Nullable BukkitRunnable newTask() {
-            return new BukkitRunnable() {
+            SchedulerAdapter.get().runAtLocation(MythicLib.plugin, loc, new Runnable() {
                 double ti = 0;
 
                 public void run() {
@@ -91,8 +79,15 @@ public class Corrupted_Fangs extends SkillHandler<VectorSkillResult> {
                     loc.add(dir);
                     EvokerFangs evokerFangs = (EvokerFangs) loc.getWorld().spawnEntity(loc, EntityType.EVOKER_FANGS);
                     Handler.this.entities.add(evokerFangs.getEntityId());
+                    SchedulerAdapter.get().runAtLocationLater(MythicLib.plugin, loc, this, 1);
                 }
-            };
+            });
+        }
+
+        private Vector normalize(Vector vec) {
+            final var lengthSquared = vec.lengthSquared();
+            if (lengthSquared == 0) return new Vector(1, 0, 0);
+            return vec.multiply(1 / Math.sqrt(lengthSquared));
         }
 
         @EventHandler(priority = EventPriority.LOWEST)

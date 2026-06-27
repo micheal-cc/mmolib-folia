@@ -1,11 +1,13 @@
 package io.lumine.mythic.lib.skill.handler.def.target;
 
+import io.lumine.mythic.lib.MythicLib;
 import io.lumine.mythic.lib.damage.DamageType;
 import io.lumine.mythic.lib.skill.SkillMetadata;
 import io.lumine.mythic.lib.skill.handler.BuiltinSkillHandler;
 import io.lumine.mythic.lib.skill.handler.SkillHandler;
 import io.lumine.mythic.lib.skill.result.def.TargetSkillResult;
 import io.lumine.mythic.lib.util.TemporaryHandler;
+import io.lumine.mythic.lib.util.scheduler.SchedulerAdapter;
 import io.lumine.mythic.lib.version.Sounds;
 import io.lumine.mythic.lib.version.VParticle;
 import org.bukkit.Location;
@@ -13,7 +15,6 @@ import org.bukkit.Particle;
 import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.entity.LivingEntity;
 import org.bukkit.entity.Player;
-import org.bukkit.scheduler.BukkitRunnable;
 import org.bukkit.util.Vector;
 import org.jetbrains.annotations.NotNull;
 
@@ -39,31 +40,60 @@ public class Magma_Fissure extends SkillHandler<TargetSkillResult> {
         LivingEntity target = result.getTarget();
         Player caster = skillMeta.getCaster().getPlayer();
 
-        TemporaryHandler.timerTask(skillMeta.getCaster().getData(), 1, handler -> new BukkitRunnable() {
-            final Location loc = caster.getLocation().add(0, .2, 0);
-            int j = 0;
+        new MagmaTask(target, caster, skillMeta, this).start();
+    }
 
-            public void run() {
-                if (target.isDead() || !target.getWorld().equals(loc.getWorld()) || ++j > 200) {
-                    handler.close();
-                    return;
-                }
+    private static class MagmaTask extends TemporaryHandler {
+        private final LivingEntity target;
+        private final SkillMetadata skillMeta;
+        private final Magma_Fissure handler;
+        private final Location loc;
+        private int j = 0;
+        private boolean cancelled;
 
-                Vector vec = target.getLocation().add(0, .2, 0).subtract(loc).toVector().normalize().multiply(.6);
-                loc.add(vec);
+        MagmaTask(LivingEntity target, Player caster, SkillMetadata skillMeta, Magma_Fissure handler) {
+            super(skillMeta.getCaster().getData());
 
-                loc.getWorld().spawnParticle(Particle.LAVA, loc, 2, .2, 0, .2, 0);
-                loc.getWorld().spawnParticle(Particle.FLAME, loc, 2, .2, 0, .2, 0);
-                loc.getWorld().spawnParticle(VParticle.SMOKE.get(), loc, 2, .2, 0, .2, 0);
-                loc.getWorld().playSound(loc, Sounds.BLOCK_NOTE_BLOCK_HAT, 1, 1);
+            this.target = target;
+            this.skillMeta = skillMeta;
+            this.handler = handler;
+            this.loc = caster.getLocation().add(0, .2, 0);
+        }
 
-                if (target.getLocation().distanceSquared(loc) < 1) {
-                    loc.getWorld().playSound(loc, Sounds.ENTITY_BLAZE_HURT, 2, 1);
-                    target.setFireTicks((int) (target.getFireTicks() + skillMeta.getParameter("ignite") * 20));
-                    skillMeta.getCaster().attack(target, skillMeta.getParameter("damage"), damageTypes);
-                    handler.close();
-                }
+        @Override
+        protected void onClose() {
+            cancelled = true;
+        }
+
+        private void start() {
+            SchedulerAdapter.get().runAtLocationLater(MythicLib.plugin, loc, this::tick, 1);
+        }
+
+        private void tick() {
+            if (cancelled) return;
+
+            if (target.isDead() || !target.getWorld().equals(loc.getWorld()) || ++j > 200) {
+                close();
+                return;
             }
-        });
+
+            Vector vec = target.getLocation().add(0, .2, 0).subtract(loc).toVector().normalize().multiply(.6);
+            loc.add(vec);
+
+            loc.getWorld().spawnParticle(Particle.LAVA, loc, 2, .2, 0, .2, 0);
+            loc.getWorld().spawnParticle(Particle.FLAME, loc, 2, .2, 0, .2, 0);
+            loc.getWorld().spawnParticle(VParticle.SMOKE.get(), loc, 2, .2, 0, .2, 0);
+            loc.getWorld().playSound(loc, Sounds.BLOCK_NOTE_BLOCK_HAT, 1, 1);
+
+            if (target.getLocation().distanceSquared(loc) < 1) {
+                loc.getWorld().playSound(loc, Sounds.ENTITY_BLAZE_HURT, 2, 1);
+                target.setFireTicks((int) (target.getFireTicks() + skillMeta.getParameter("ignite") * 20));
+                skillMeta.getCaster().attack(target, skillMeta.getParameter("damage"), handler.damageTypes);
+                close();
+                return;
+            }
+
+            SchedulerAdapter.get().runAtLocationLater(MythicLib.plugin, loc, this::tick, 1);
+        }
     }
 }

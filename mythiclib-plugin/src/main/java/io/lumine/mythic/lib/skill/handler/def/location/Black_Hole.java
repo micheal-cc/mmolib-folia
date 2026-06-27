@@ -1,18 +1,18 @@
 package io.lumine.mythic.lib.skill.handler.def.location;
 
+import io.lumine.mythic.lib.MythicLib;
 import io.lumine.mythic.lib.UtilityMethods;
 import io.lumine.mythic.lib.skill.SkillMetadata;
 import io.lumine.mythic.lib.skill.handler.BuiltinSkillHandler;
 import io.lumine.mythic.lib.skill.handler.SkillHandler;
 import io.lumine.mythic.lib.skill.result.def.LocationSkillResult;
-import io.lumine.mythic.lib.util.TemporaryHandler;
+import io.lumine.mythic.lib.util.scheduler.SchedulerAdapter;
 import io.lumine.mythic.lib.version.Sounds;
 import io.lumine.mythic.lib.version.VParticle;
 import org.bukkit.Location;
 import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.Player;
-import org.bukkit.scheduler.BukkitRunnable;
 import org.bukkit.util.Vector;
 import org.jetbrains.annotations.NotNull;
 
@@ -36,15 +36,13 @@ public class Black_Hole extends SkillHandler<LocationSkillResult> {
         double radius = skillMeta.getParameter("radius");
 
         loc.getWorld().playSound(loc, Sounds.ENTITY_ENDERMAN_TELEPORT, 3, 1);
-        TemporaryHandler.timerTask(skillMeta.getCaster().getData(), 1, handler -> new BukkitRunnable() {
+        new Object() {
             int ti = 0;
             final double r = 4;
 
-            public void run() {
-                if (ti++ > Math.min(300, duration)) {
-                    handler.close();
+            void run() {
+                if (ti++ > Math.min(300, duration))
                     return;
-                }
 
                 loc.getWorld().playSound(loc, Sounds.BLOCK_NOTE_BLOCK_HAT, 2, 2);
                 loc.getWorld().spawnParticle(VParticle.LARGE_EXPLOSION.get(), loc, 0);
@@ -61,7 +59,9 @@ public class Black_Hole extends SkillHandler<LocationSkillResult> {
                 for (Entity entity : UtilityMethods.getNearbyChunkEntities(loc))
                     if (entity.getLocation().distanceSquared(loc) < Math.pow(radius, 2) && UtilityMethods.canTarget(caster, entity))
                         entity.setVelocity(UtilityMethods.safeNormalize(loc.clone().subtract(entity.getLocation()).toVector()).multiply(.5));
+
+                SchedulerAdapter.get().runAtLocationLater(MythicLib.plugin, loc, this::run, 1);
             }
-        });
+        }.run();
     }
 }

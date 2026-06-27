@@ -4,7 +4,7 @@ import io.lumine.mythic.lib.MythicLib;
 import io.lumine.mythic.lib.script.mechanic.Mechanic;
 import io.lumine.mythic.lib.script.mechanic.misc.DelayMechanic;
 import io.lumine.mythic.lib.skill.SkillMetadata;
-import org.bukkit.Bukkit;
+import io.lumine.mythic.lib.util.scheduler.SchedulerAdapter;
 import org.jetbrains.annotations.NotNull;
 
 import java.util.Iterator;
@@ -59,7 +59,7 @@ public class MechanicQueue {
 
             // Schedule delayed execution of next mechanic
             if (mechanic instanceof DelayMechanic) {
-                Bukkit.getScheduler().scheduleSyncDelayedTask(MythicLib.plugin, this::next, ((DelayMechanic) mechanic).getDelay(meta));
+                SchedulerAdapter.get().runTaskLater(MythicLib.plugin, this::next, ((DelayMechanic) mechanic).getDelay(meta));
                 return false;
             }
 

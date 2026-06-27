@@ -9,8 +9,8 @@ import io.lumine.mythic.lib.script.targeter.location.TargetLocationTargeter;
 import io.lumine.mythic.lib.skill.SkillMetadata;
 import io.lumine.mythic.lib.util.configobject.ConfigObject;
 import io.lumine.mythic.lib.util.lang3.Validate;
+import io.lumine.mythic.lib.util.scheduler.SchedulerAdapter;
 import org.bukkit.Location;
-import org.bukkit.scheduler.BukkitRunnable;
 import org.bukkit.util.Vector;
 import org.jetbrains.annotations.NotNull;
 
@@ -80,7 +80,7 @@ public class ParabolaMechanic extends Mechanic {
         final double a = (2 * dir.getY() - 4 * height) / (xzLength * xzLength);
         final double b = xzLength - dir.getY() / (a * xzLength);
 
-        new BukkitRunnable() {
+        new Object() {
             double x = 0;
 
             private static final double DT = .05;
@@ -90,13 +90,11 @@ public class ParabolaMechanic extends Mechanic {
 
             private final Vector axis = dir.clone().setY(0).normalize();
 
-            @Override
             public void run() {
 
                 // Distance traveled along the x axis
                 final double dx = speed * DT;
                 if (x >= xzLength) {
-                    cancel();
                     return;
                 }
 
@@ -117,8 +115,10 @@ public class ParabolaMechanic extends Mechanic {
                     Location loc_i = source.clone().add(axis.clone().multiply(x_i)).add(0, y(a, b, x_i), 0);
                     cast.cast(meta.clone(source, loc_i, null));
                 }
+
+                SchedulerAdapter.get().runAtLocationLater(MythicLib.plugin, source, this::run, 1);
             }
-        }.runTaskTimer(MythicLib.plugin, 0, 1);
+        }.run();
     }
 
     /**

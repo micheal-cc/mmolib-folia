@@ -9,6 +9,8 @@ import io.lumine.mythic.lib.player.modifier.ModifierType;
 import io.lumine.mythic.lib.script.Script;
 import io.lumine.mythic.lib.skill.result.SkillResult;
 import io.lumine.mythic.lib.util.TemporaryHandler;
+import io.lumine.mythic.lib.util.scheduler.ScheduledTaskWrapper;
+import io.lumine.mythic.lib.util.scheduler.SchedulerAdapter;
 import org.bukkit.Bukkit;
 import org.bukkit.NamespacedKey;
 import org.bukkit.boss.BossBar;
@@ -16,7 +18,6 @@ import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.player.PlayerMoveEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
-import org.bukkit.scheduler.BukkitRunnable;
 import org.jetbrains.annotations.NotNull;
 
 import javax.annotation.Nullable;
@@ -33,6 +34,9 @@ public class CastingDelayHandler extends TemporaryHandler {
     @Nullable
     private final NamespacedKey bossbarKey;
 
+    private ScheduledTaskWrapper task;
+    private int counter;
+
     private static final String MOVEMENT_SPEED_MODIFIER_KEY = "mythiclibSkillCasting";
 
     /**
@@ -47,9 +51,10 @@ public class CastingDelayHandler extends TemporaryHandler {
         this.metadata = metadata;
         this.delayTicks = (int) (metadata.getParameter("delay") * 20);
         this.skillResult = result;
+        this.counter = delayTicks;
 
         // Implement a runnable to run the task later
-        runTask(runnable -> runnable.runTaskTimer(MythicLib.plugin, 0, 1));
+        task = SchedulerAdapter.get().runTaskTimer(MythicLib.plugin, this::run, 0, 1);
 
         // Play sound
         castIfNotNull(MythicLib.plugin.getMMOConfig().skillCastScript);
@@ -73,33 +78,25 @@ public class CastingDelayHandler extends TemporaryHandler {
         }
     }
 
-    @Override
-    protected BukkitRunnable newTask() {
-        return new BukkitRunnable() {
-            private int counter = delayTicks;
+    private void run() {
 
-            @Override
-            public void run() {
+        // If player dies or logs out
+        if (UtilityMethods.isInvalidated(getCaster())) {
+            close();
+            return;
+        }
 
-                // If player dies or logs out
-                if (UtilityMethods.isInvalidated(getCaster())) {
-                    close();
-                    return;
-                }
+        // Update bossbar
+        if (bossbar != null) bossbar.setProgress((double) (delayTicks - counter) / (double) delayTicks);
 
-                // Update bossbar
-                if (bossbar != null) bossbar.setProgress((double) (delayTicks - counter) / (double) delayTicks);
+        counter--;
 
-                counter--;
+        // Terminate and cast
+        if (counter <= 0) {
+            close();
 
-                // Terminate and cast
-                if (counter <= 0) {
-                    close();
-
-                    metadata.getCast().castInstantly(metadata, CastingDelayHandler.this.skillResult);
-                }
-            }
-        };
+            metadata.getCast().castInstantly(metadata, skillResult);
+        }
     }
 
     @NotNull
@@ -146,6 +143,11 @@ public class CastingDelayHandler extends TemporaryHandler {
 
     @Override
     protected void onClose() {
+        if (task != null) {
+            task.cancel();
+            task = null;
+        }
+
         if (hasBossbar()) {
             bossbar.removeAll();
             Bukkit.removeBossBar(bossbarKey);

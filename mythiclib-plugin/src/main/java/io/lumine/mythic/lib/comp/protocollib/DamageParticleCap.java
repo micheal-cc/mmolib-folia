@@ -2,7 +2,7 @@ package io.lumine.mythic.lib.comp.protocollib;
 
 import io.lumine.mythic.lib.MythicLib;
 import io.lumine.mythic.lib.api.player.MMOPlayerData;
-import org.bukkit.Bukkit;
+import io.lumine.mythic.lib.util.scheduler.SchedulerAdapter;
 import org.bukkit.entity.Player;
 
 public abstract class DamageParticleCap<E, P> {
@@ -43,7 +43,7 @@ public abstract class DamageParticleCap<E, P> {
 
         // Runs on the next tick
         // To avoid problems of counters that don't go down, just set back to 0
-        Bukkit.getScheduler().runTaskAsynchronously(MythicLib.plugin, () -> playerData.damageParticleCount.set(0));
+        SchedulerAdapter.get().runTaskAsynchronously(MythicLib.plugin, () -> playerData.damageParticleCount.set(0));
 
         // Set the new particle amount if needed
         if (effective != originalAmount) this.writeNewAmount(packet, effective);

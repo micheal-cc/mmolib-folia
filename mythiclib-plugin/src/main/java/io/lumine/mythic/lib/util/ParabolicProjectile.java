@@ -1,16 +1,16 @@
 package io.lumine.mythic.lib.util;
 
 import io.lumine.mythic.lib.MythicLib;
+import io.lumine.mythic.lib.util.scheduler.SchedulerAdapter;
 import io.lumine.mythic.lib.version.VParticle;
 import org.bukkit.Color;
 import org.bukkit.Location;
 import org.bukkit.Particle;
-import org.bukkit.scheduler.BukkitRunnable;
 import org.bukkit.util.Vector;
 
 import java.util.function.Consumer;
 
-public class ParabolicProjectile extends BukkitRunnable {
+public class ParabolicProjectile {
     private final Location target;
     private final Consumer<Location> display;
     private final Vector vec;
@@ -20,6 +20,7 @@ public class ParabolicProjectile extends BukkitRunnable {
     // Calculation
     private final Location loc;
     private int j;
+    private boolean cancelled;
 
     public ParabolicProjectile(Location source, Location target, Color color) {
         this(source, target, VParticle.REDSTONE.get(), () -> {
@@ -58,19 +59,20 @@ public class ParabolicProjectile extends BukkitRunnable {
         this.vec = vec;
         this.speed = Math.max(1, speed);
 
-        runTaskTimer(MythicLib.plugin, 0, 1);
+        SchedulerAdapter.get().runAtLocation(MythicLib.plugin, loc, this::run);
     }
 
-    @Override
     public void run() {
         for (int k = 0; k < speed; k++) {
             if (j++ > 100 || loc.distanceSquared(target) < .8) {
                 end.run();
-                cancel();
+                cancelled = true;
             }
 
             double c = Math.min(1, (double) j / 40);
             display.accept(loc.add(target.clone().subtract(loc).toVector().normalize().multiply(c).add(vec.clone().multiply(1 - c))));
         }
+
+        if (!cancelled) SchedulerAdapter.get().runAtLocationLater(MythicLib.plugin, loc, this::run, 1);
     }
 }

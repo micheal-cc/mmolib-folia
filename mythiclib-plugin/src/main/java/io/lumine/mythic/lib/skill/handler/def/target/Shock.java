@@ -12,7 +12,7 @@ import org.bukkit.Location;
 import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.entity.LivingEntity;
 import org.bukkit.entity.Player;
-import org.bukkit.scheduler.BukkitRunnable;
+import io.lumine.mythic.lib.util.scheduler.SchedulerAdapter;
 import org.jetbrains.annotations.NotNull;
 
 @BuiltinSkillHandler(mods = {"duration"})
@@ -36,18 +36,21 @@ public class Shock extends SkillHandler<TargetSkillResult> {
         target.getWorld().playSound(target.getLocation(), Sounds.ENTITY_ZOMBIE_PIGMAN_ANGRY, 1, 2);
         playParticleEffect(target.getLocation(), Math.toRadians(caster.getEyeLocation().getYaw() - 90));
 
-        new BukkitRunnable() {
+        final Runnable task = new Runnable() {
             int ti = 0;
 
             public void run() {
-                if (ti++ > (duration * 10) || target.isDead()) cancel();
-                else target.playEffect(EntityEffect.HURT);
+                if (ti++ > (duration * 10) || target.isDead())
+                    return;
+                target.playEffect(EntityEffect.HURT);
+                SchedulerAdapter.get().runAtEntityLater(MythicLib.plugin, target, this, 2);
             }
-        }.runTaskTimer(MythicLib.plugin, 0, 2);
+        };
+        SchedulerAdapter.get().runAtEntityLater(MythicLib.plugin, target, task, 2);
     }
 
     private void playParticleEffect(Location loc, double startingAngle) {
-        new BukkitRunnable() {
+        final Runnable task = new Runnable() {
             double ti = startingAngle;
 
             public void run() {
@@ -56,8 +59,10 @@ public class Shock extends SkillHandler<TargetSkillResult> {
                     loc.getWorld().spawnParticle(VParticle.LARGE_SMOKE.get(), loc.clone().add(Math.cos(ti), 1, Math.sin(ti)), 0);
                 }
 
-                if (ti >= Math.PI * 2 + startingAngle) cancel();
+                if (ti < Math.PI * 2 + startingAngle)
+                    SchedulerAdapter.get().runAtLocationLater(MythicLib.plugin, loc, this, 1);
             }
-        }.runTaskTimer(MythicLib.plugin, 0, 1);
+        };
+        SchedulerAdapter.get().runAtLocationLater(MythicLib.plugin, loc, task, 1);
     }
 }

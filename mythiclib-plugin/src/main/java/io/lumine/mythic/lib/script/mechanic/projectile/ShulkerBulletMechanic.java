@@ -8,14 +8,13 @@ import io.lumine.mythic.lib.skill.SkillMetadata;
 import io.lumine.mythic.lib.util.TemporaryHandler;
 import io.lumine.mythic.lib.util.configobject.ConfigObject;
 import io.lumine.mythic.lib.util.lang3.Validate;
+import io.lumine.mythic.lib.util.scheduler.SchedulerAdapter;
 import org.bukkit.Location;
 import org.bukkit.entity.EntityType;
 import org.bukkit.entity.ShulkerBullet;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.entity.EntityDamageByEntityEvent;
-import org.bukkit.scheduler.BukkitRunnable;
 import org.bukkit.util.Vector;
-import org.jetbrains.annotations.Nullable;
 
 public class ShulkerBulletMechanic extends DirectionMechanic {
     private final NumericExpression lifeSpan;
@@ -41,6 +40,7 @@ public class ShulkerBulletMechanic extends DirectionMechanic {
         private final ShulkerBullet bullet;
         private final Vector direction;
         private final SkillMetadata skillMetadata;
+        private boolean ticking = true;
 
         public Handler(ShulkerBullet bullet, SkillMetadata skillMetadata, Vector direction) {
             super(skillMetadata.getCaster().getData());
@@ -49,22 +49,22 @@ public class ShulkerBulletMechanic extends DirectionMechanic {
             this.bullet = bullet;
             this.skillMetadata = skillMetadata;
 
-            runTask(runnable -> runnable.runTaskTimer(MythicLib.plugin, 0, 1));
+            tick();
         }
 
-        @Override
-        protected @Nullable BukkitRunnable newTask() {
-            return new BukkitRunnable() {
-                @Override
-                public void run() {
-                    if (bullet.isDead()) Handler.this.close();
-                    else bullet.setVelocity(direction);
-                }
-            };
+        private void tick() {
+            if (!ticking) return;
+            if (bullet.isDead()) {
+                close();
+                return;
+            }
+            bullet.setVelocity(direction);
+            SchedulerAdapter.get().runAtEntityLater(MythicLib.plugin, bullet, this::tick, 1);
         }
 
         @Override
         protected void onClose() {
+            ticking = false;
             if (!bullet.isDead()) bullet.remove();
         }
 

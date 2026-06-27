@@ -5,7 +5,7 @@ import io.lumine.mythic.lib.api.player.MMOPlayerData;
 import io.lumine.mythic.lib.api.stat.SharedStat;
 import io.lumine.mythic.lib.player.resource.ResourceUpdateReason;
 import io.lumine.mythic.lib.rpg.ManaModule;
-import org.bukkit.Bukkit;
+import io.lumine.mythic.lib.util.scheduler.SchedulerAdapter;
 import org.jetbrains.annotations.NotNull;
 
 public class NativeManaModule implements ManaModule {
@@ -17,7 +17,7 @@ public class NativeManaModule implements ManaModule {
 
         // Register loop for natural mana and stamina regeneration
         // Wait a few seconds after server startup
-        Bukkit.getScheduler().runTaskTimer(MythicLib.plugin, this::tickOnlinePlayers, 5 * 20L, period);
+        SchedulerAdapter.get().runTaskTimer(MythicLib.plugin, this::tickOnlinePlayers, 5 * 20L, period);
     }
 
     private void tickOnlinePlayers() {

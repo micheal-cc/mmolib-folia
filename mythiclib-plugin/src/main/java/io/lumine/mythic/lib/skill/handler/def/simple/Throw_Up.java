@@ -8,10 +8,9 @@ import io.lumine.mythic.lib.skill.handler.BuiltinSkillHandler;
 import io.lumine.mythic.lib.skill.handler.SkillHandler;
 import io.lumine.mythic.lib.skill.result.def.SimpleSkillResult;
 import io.lumine.mythic.lib.util.NoClipItem;
-import io.lumine.mythic.lib.util.TemporaryHandler;
+import io.lumine.mythic.lib.util.scheduler.SchedulerAdapter;
 import io.lumine.mythic.lib.version.Sounds;
 import io.lumine.mythic.lib.version.VParticle;
-import org.bukkit.Bukkit;
 import org.bukkit.Location;
 import org.bukkit.Material;
 import org.bukkit.configuration.ConfigurationSection;
@@ -19,7 +18,6 @@ import org.bukkit.entity.Entity;
 import org.bukkit.entity.LivingEntity;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
-import org.bukkit.scheduler.BukkitRunnable;
 import org.jetbrains.annotations.NotNull;
 
 import java.util.List;
@@ -46,14 +44,12 @@ public class Throw_Up extends SkillHandler<SimpleSkillResult> {
 
         Player caster = skillMeta.getCaster().getPlayer();
 
-        TemporaryHandler.timerTask(skillMeta.getCaster().getData(), 2, handler -> new BukkitRunnable() {
+        new Object() {
             int j = 0;
 
-            public void run() {
-                if (++j > duration) {
-                    handler.close();
+            void run() {
+                if (++j > duration)
                     return;
-                }
 
                 Location loc = caster.getEyeLocation();
                 loc.setPitch((float) (loc.getPitch() + (Math.random() - .5) * 30));
@@ -68,10 +64,12 @@ public class Throw_Up extends SkillHandler<SimpleSkillResult> {
                 loc.getWorld().playSound(loc, Sounds.ENTITY_ZOMBIE_HURT, 1, 1);
 
                 NoClipItem item = new NoClipItem(caster.getLocation().add(0, 1.2, 0), new ItemStack(Material.ROTTEN_FLESH));
-                Bukkit.getScheduler().scheduleSyncDelayedTask(MythicLib.plugin, item::close, 40);
+                SchedulerAdapter.get().runAtEntityLater(MythicLib.plugin, item.getEntity(), item::close, 40);
                 item.getEntity().setVelocity(loc.getDirection().multiply(.8));
                 caster.getWorld().spawnParticle(VParticle.LARGE_SMOKE.get(), caster.getLocation().add(0, 1.2, 0), 0, loc.getDirection().getX(), loc.getDirection().getY(), loc.getDirection().getZ(), 1);
+
+                SchedulerAdapter.get().runAtEntityLater(MythicLib.plugin, caster, this::run, 2);
             }
-        });
+        }.run();
     }
 }

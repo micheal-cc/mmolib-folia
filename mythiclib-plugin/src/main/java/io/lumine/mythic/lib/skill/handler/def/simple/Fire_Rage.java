@@ -10,6 +10,7 @@ import io.lumine.mythic.lib.skill.handler.BuiltinSkillHandler;
 import io.lumine.mythic.lib.skill.handler.SkillHandler;
 import io.lumine.mythic.lib.skill.result.def.SimpleSkillResult;
 import io.lumine.mythic.lib.util.TemporaryHandler;
+import io.lumine.mythic.lib.util.scheduler.SchedulerAdapter;
 import io.lumine.mythic.lib.version.Sounds;
 import io.lumine.mythic.lib.version.VPotionEffectType;
 import org.bukkit.Location;
@@ -18,10 +19,8 @@ import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.LivingEntity;
 import org.bukkit.event.EventHandler;
-import org.bukkit.scheduler.BukkitRunnable;
 import org.bukkit.util.Vector;
 import org.jetbrains.annotations.NotNull;
-import org.jetbrains.annotations.Nullable;
 
 import java.util.List;
 
@@ -53,6 +52,7 @@ public class Fire_Rage extends SkillHandler<SimpleSkillResult> {
         private int counter;
         private double b;
         private long last = System.currentTimeMillis();
+        private volatile boolean closed;
 
         /**
          * Time the player needs to wait before firing two consecutive fireballs.
@@ -67,25 +67,28 @@ public class Fire_Rage extends SkillHandler<SimpleSkillResult> {
             this.damage = skillMeta.getParameter("damage");
             counter = maxCount = (int) skillMeta.getParameter("count");
 
-            runTask(runnable -> runnable.runTaskTimer(MythicLib.plugin, 0, 1));
+            SchedulerAdapter.get().runAtEntityLater(MythicLib.plugin, caster.getPlayer(), this::run, 1);
 
             // Time out for skill
             closeAfter(20 * (long) skillMeta.getParameter("duration"));
         }
 
-        @Override
-        protected @Nullable BukkitRunnable newTask() {
-            return new BukkitRunnable() {
+        private void run() {
+            if (closed)
+                return;
 
-                @Override
-                public void run() {
-                    b += Math.PI / 30;
-                    for (int j = 0; j < counter; j++) {
-                        double a = Math.PI * 2 * j / maxCount + b;
-                        caster.getPlayer().spawnParticle(Particle.FLAME, caster.getPlayer().getLocation().add(Math.cos(a) * 1.5, 1 + Math.sin(a * 1.5) * .7, Math.sin(a) * 1.5), 0);
-                    }
-                }
-            };
+            b += Math.PI / 30;
+            for (int j = 0; j < counter; j++) {
+                double a = Math.PI * 2 * j / maxCount + b;
+                caster.getPlayer().spawnParticle(Particle.FLAME, caster.getPlayer().getLocation().add(Math.cos(a) * 1.5, 1 + Math.sin(a * 1.5) * .7, Math.sin(a) * 1.5), 0);
+            }
+
+            SchedulerAdapter.get().runAtEntityLater(MythicLib.plugin, caster.getPlayer(), this::run, 1);
+        }
+
+        @Override
+        protected void onClose() {
+            closed = true;
         }
 
         @EventHandler
@@ -116,16 +119,15 @@ public class Fire_Rage extends SkillHandler<SimpleSkillResult> {
         void throwFireball(boolean last) {
             caster.getPlayer().getWorld().playSound(caster.getPlayer().getLocation(), Sounds.ENTITY_FIREWORK_ROCKET_BLAST, 1, last ? 0 : 1);
 
-            TemporaryHandler.timerTask(caster.getData(), 1, handler -> new BukkitRunnable() {
+            new Object() {
                 int j = 0;
                 final Vector vec = caster.getPlayer().getEyeLocation().getDirection();
                 final Location loc = caster.getPlayer().getLocation().add(0, 1.3, 0);
+                boolean hit = false;
 
-                public void run() {
-                    if (++j > 40) {
-                        handler.close();
+                void run() {
+                    if (++j > 40)
                         return;
-                    }
 
                     loc.add(vec);
 
@@ -141,10 +143,13 @@ public class Fire_Rage extends SkillHandler<SimpleSkillResult> {
                             loc.getWorld().playSound(loc, Sounds.ENTITY_BLAZE_HURT, 2, 1);
                             target.setFireTicks(target.getFireTicks() + ignite);
                             caster.attack((LivingEntity) target, damage, damageTypes);
-                            handler.close();
+                            hit = true;
                         }
+
+                    if (!hit)
+                        SchedulerAdapter.get().runAtLocationLater(MythicLib.plugin, loc, this::run, 1);
                 }
-            });
+            }.run();
         }
     }
 }

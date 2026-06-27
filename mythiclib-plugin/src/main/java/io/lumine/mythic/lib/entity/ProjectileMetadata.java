@@ -13,7 +13,7 @@ import io.lumine.mythic.lib.player.skill.PassiveSkill;
 import io.lumine.mythic.lib.skill.trigger.TriggerMetadata;
 import io.lumine.mythic.lib.util.TemporaryHandler;
 import io.lumine.mythic.lib.util.lang3.Validate;
-import org.bukkit.Bukkit;
+import io.lumine.mythic.lib.util.scheduler.SchedulerAdapter;
 import org.bukkit.entity.Entity;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
@@ -22,7 +22,6 @@ import org.bukkit.event.entity.EntityDeathEvent;
 import org.bukkit.event.entity.ProjectileHitEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.metadata.FixedMetadataValue;
-import org.bukkit.scheduler.BukkitRunnable;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -55,6 +54,9 @@ public class ProjectileMetadata extends TemporaryHandler {
     private final List<PassiveSkill> cachedSkills;
     private final PlayerMetadata shooter;
     private final TriggerMetadata tickTriggerMetadata;
+    private final Entity projectile;
+
+    private boolean ticking;
 
     @Nullable
     private NBTItem sourceItem;
@@ -96,6 +98,7 @@ public class ProjectileMetadata extends TemporaryHandler {
         this.entityId = projectile.getEntityId();
         this.projectileType = projectileType;
         this.damageTypes = damageTypes;
+        this.projectile = projectile;
 
         // Cache important stuff
         this.shooter = shooter;
@@ -105,8 +108,10 @@ public class ProjectileMetadata extends TemporaryHandler {
 
         // Trigger skills
         final var shouldTick = shouldTickProjectiles();
-        if (shouldTick)
-            runTask(runnable -> runnable.runTaskTimer(MythicLib.plugin, 0, 1));
+        if (shouldTick) {
+            ticking = true;
+            scheduleTick();
+        }
 
         // Register
         projectile.setMetadata(METADATA_KEY, new FixedMetadataValue(MythicLib.plugin, this));
@@ -117,16 +122,18 @@ public class ProjectileMetadata extends TemporaryHandler {
         return !MythicLib.plugin.getMMOConfig().flagCheckSkills || MythicLib.plugin.getFlags().isFlagAllowed(shooter.getPlayer(), CustomFlag.MMO_ABILITIES);
     }
 
-    @Override
-    protected @Nullable BukkitRunnable newTask() {
-        return new BukkitRunnable() {
+    private void scheduleTick() {
+        SchedulerAdapter.get().runAtEntityLater(MythicLib.plugin, projectile, () -> {
+            if (!ticking) return;
+            // [Optimization] No flag check!
+            shooter.getData().triggerSkills(tickTriggerMetadata, cachedSkills, false);
+            scheduleTick();
+        }, 1);
+    }
 
-            @Override
-            public void run() {
-                // [Optimization] No flag check!
-                shooter.getData().triggerSkills(tickTriggerMetadata, cachedSkills, false);
-            }
-        };
+    @Override
+    protected void onClose() {
+        ticking = false;
     }
 
     @NotNull
@@ -186,7 +193,7 @@ public class ProjectileMetadata extends TemporaryHandler {
     public void unregisterOnHit(ProjectileHitEvent event) {
         if (event.getEntity().getEntityId() == entityId)
             // Close with delay to make sure skills are triggered on hit/land
-            Bukkit.getScheduler().runTask(MythicLib.plugin, this::close);
+            SchedulerAdapter.get().runTask(MythicLib.plugin, this::close);
     }
 
     @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)

@@ -10,14 +10,13 @@ import io.lumine.mythic.lib.skill.handler.SkillHandler;
 import io.lumine.mythic.lib.skill.result.def.SimpleSkillResult;
 import io.lumine.mythic.lib.util.CustomProjectileHandler;
 import io.lumine.mythic.lib.util.RayTrace;
-import io.lumine.mythic.lib.util.TemporaryHandler;
+import io.lumine.mythic.lib.util.scheduler.SchedulerAdapter;
 import io.lumine.mythic.lib.version.Sounds;
 import org.bukkit.Location;
 import org.bukkit.Particle;
 import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.entity.LivingEntity;
 import org.bukkit.entity.Player;
-import org.bukkit.scheduler.BukkitRunnable;
 import org.bukkit.util.Vector;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -46,17 +45,15 @@ public class Fireball extends SkillHandler<SimpleSkillResult> {
 
         caster.getWorld().playSound(caster.getLocation(), Sounds.ENTITY_FIREWORK_ROCKET_BLAST, 1, 1);
 
-        TemporaryHandler.timerTask(skillMeta.getCaster().getData(), 1, handler -> new BukkitRunnable() {
+        new Object() {
             int j = 0;
             final Vector vec = caster.getPlayer().getEyeLocation().getDirection();
             final Location loc = caster.getPlayer().getLocation().add(0, 1.3, 0);
             final CustomProjectileHandler proj = new CustomProjectileHandler(skillMeta.getCaster(), InteractionType.OFFENSE_SKILL);
 
-            public void run() {
-                if (j++ > 40) {
-                    handler.close();
+            void run() {
+                if (j++ > 40)
                     return;
-                }
 
                 loc.add(vec);
 
@@ -74,15 +71,12 @@ public class Fireball extends SkillHandler<SimpleSkillResult> {
                     double damage = skillMeta.getParameter("damage");
                     skillMeta.getCaster().attack(target, damage, damageTypes);
 
-                    TemporaryHandler.task(skillMeta.getCaster().getData(), r -> r.runTaskTimer(MythicLib.plugin, 3, 3), handler1 -> new BukkitRunnable() {
+                    var splash = new Object() {
                         int i = 0;
 
-                        @Override
-                        public void run() {
-                            if (i++ > 2) {
-                                handler1.close();
+                        void runSplash() {
+                            if (i++ > 2)
                                 return;
-                            }
 
                             double range = 2.5 * (1 + Math.random());
                             Vector dir = randomDirection();
@@ -91,13 +85,18 @@ public class Fireball extends SkillHandler<SimpleSkillResult> {
                             if (result.hasHit())
                                 skillMeta.getCaster().attack(result.getHit(), damage, damageTypes);
                             result.draw(.13, tick -> tick.getWorld().spawnParticle(Particle.FLAME, tick, 0));
-                        }
-                    });
 
-                    handler.close();
+                            SchedulerAdapter.get().runAtLocationLater(MythicLib.plugin, loc, this::runSplash, 3);
+                        }
+                    };
+                    SchedulerAdapter.get().runAtLocationLater(MythicLib.plugin, loc, splash::runSplash, 3);
+
+                    return;
                 }
+
+                SchedulerAdapter.get().runAtLocationLater(MythicLib.plugin, loc, this::run, 1);
             }
-        });
+        }.run();
     }
 
     private Vector randomDirection() {

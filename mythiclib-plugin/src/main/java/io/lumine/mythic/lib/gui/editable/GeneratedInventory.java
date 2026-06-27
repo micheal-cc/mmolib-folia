@@ -7,6 +7,7 @@ import io.lumine.mythic.lib.gui.PluginInventory;
 import io.lumine.mythic.lib.gui.editable.item.InventoryItem;
 import io.lumine.mythic.lib.util.Tasks;
 import io.lumine.mythic.lib.util.lang3.Validate;
+import io.lumine.mythic.lib.util.scheduler.SchedulerAdapter;
 import org.bukkit.Bukkit;
 import org.bukkit.event.inventory.InventoryClickEvent;
 import org.bukkit.inventory.Inventory;
@@ -216,7 +217,7 @@ public abstract class GeneratedInventory extends PluginInventory {
 
     @Deprecated
     public void asyncUpdate(InventoryItem<?> item, int n, ItemStack placed, Consumer<ItemStack> update) {
-        Bukkit.getScheduler().runTaskAsynchronously(MythicLib.plugin, () -> {
+        SchedulerAdapter.get().runTaskAsynchronously(MythicLib.plugin, () -> {
             if (lastOpened == null) return;
             update.accept(placed);
             lastOpened.setItem(item.getSlots().get(n), placed);
@@ -226,7 +227,7 @@ public abstract class GeneratedInventory extends PluginInventory {
     @Deprecated
     @SuppressWarnings({"unchecked", "rawtypes"})
     public void asyncUpdate(InventoryItem<?> item, int n) {
-        Bukkit.getScheduler().runTaskAsynchronously(MythicLib.plugin, () -> {
+        SchedulerAdapter.get().runTaskAsynchronously(MythicLib.plugin, () -> {
             if (lastOpened == null) return;
             final var placed = ((InventoryItem) item).getDisplayedItem(this, n);
             lastOpened.setItem(item.getSlots().get(n), placed);

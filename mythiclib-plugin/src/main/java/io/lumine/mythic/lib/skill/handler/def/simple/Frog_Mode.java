@@ -1,16 +1,16 @@
 package io.lumine.mythic.lib.skill.handler.def.simple;
 
+import io.lumine.mythic.lib.MythicLib;
 import io.lumine.mythic.lib.skill.SkillMetadata;
 import io.lumine.mythic.lib.skill.handler.BuiltinSkillHandler;
 import io.lumine.mythic.lib.skill.handler.SkillHandler;
 import io.lumine.mythic.lib.skill.result.def.SimpleSkillResult;
-import io.lumine.mythic.lib.util.TemporaryHandler;
+import io.lumine.mythic.lib.util.scheduler.SchedulerAdapter;
 import io.lumine.mythic.lib.version.Sounds;
 import org.bukkit.Material;
 import org.bukkit.Particle;
 import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.entity.Player;
-import org.bukkit.scheduler.BukkitRunnable;
 import org.jetbrains.annotations.NotNull;
 
 @BuiltinSkillHandler(mods = {"duration", "jump-force", "speed"})
@@ -32,14 +32,12 @@ public class Frog_Mode extends SkillHandler<SimpleSkillResult> {
 
         Player caster = skillMeta.getCaster().getPlayer();
 
-        TemporaryHandler.timerTask(skillMeta.getCaster().getData(), 1, handler -> new BukkitRunnable() {
+        new Object() {
             int j = 0;
 
-            public void run() {
-                if (j++ > duration) {
-                    handler.close();
+            void run() {
+                if (j++ > duration)
                     return;
-                }
 
                 if (caster.getLocation().getBlock().getType() == Material.WATER) {
                     caster.setVelocity(caster.getEyeLocation().getDirection().setY(0).normalize().multiply(.8 * xz).setY(0.5 / xz * y));
@@ -47,7 +45,9 @@ public class Frog_Mode extends SkillHandler<SimpleSkillResult> {
                     for (double a = 0; a < Math.PI * 2; a += Math.PI / 12)
                         caster.getWorld().spawnParticle(Particle.CLOUD, caster.getLocation(), 0, Math.cos(a), 0, Math.sin(a), .2);
                 }
+
+                SchedulerAdapter.get().runAtEntityLater(MythicLib.plugin, caster, this::run, 1);
             }
-        });
+        }.run();
     }
 }

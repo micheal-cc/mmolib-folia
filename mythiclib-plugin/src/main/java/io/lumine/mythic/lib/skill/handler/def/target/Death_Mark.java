@@ -1,18 +1,19 @@
 package io.lumine.mythic.lib.skill.handler.def.target;
 
+import io.lumine.mythic.lib.MythicLib;
 import io.lumine.mythic.lib.damage.DamageType;
 import io.lumine.mythic.lib.skill.SkillMetadata;
 import io.lumine.mythic.lib.skill.handler.BuiltinSkillHandler;
 import io.lumine.mythic.lib.skill.handler.SkillHandler;
 import io.lumine.mythic.lib.skill.result.def.TargetSkillResult;
 import io.lumine.mythic.lib.util.TemporaryHandler;
+import io.lumine.mythic.lib.util.scheduler.SchedulerAdapter;
 import io.lumine.mythic.lib.version.Sounds;
 import io.lumine.mythic.lib.version.VParticle;
 import io.lumine.mythic.lib.version.VPotionEffectType;
 import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.entity.LivingEntity;
 import org.bukkit.potion.PotionEffect;
-import org.bukkit.scheduler.BukkitRunnable;
 import org.jetbrains.annotations.NotNull;
 
 import java.util.List;
@@ -39,24 +40,55 @@ public class Death_Mark extends SkillHandler<TargetSkillResult> {
         double duration = skillMeta.getParameter("duration") * 20;
         double dps = skillMeta.getParameter("damage") / duration * 20;
 
-        TemporaryHandler.timerTask(skillMeta.getCaster().getData(), 1, handler -> new BukkitRunnable() {
-            int ti = 0;
-
-            public void run() {
-                if (++ti > duration || target.isDead()) {
-                    handler.close();
-                    return;
-                }
-
-                VParticle.INSTANT_EFFECT.spawnSafeSpell(target.getLocation(), 4, .2, 0, .2, 0);
-
-                if (ti % 20 == 0)
-                    skillMeta.getCaster().attack(target, dps, false, damageTypes);
-            }
-        });
+        new DeathMarkTask(target, duration, dps, skillMeta, this).start();
 
         target.getWorld().playSound(target.getLocation(), Sounds.ENTITY_BLAZE_HURT, 1, 2);
         target.removePotionEffect(VPotionEffectType.SLOWNESS.get());
         target.addPotionEffect(new PotionEffect(VPotionEffectType.SLOWNESS.get(), (int) duration, (int) skillMeta.getParameter("amplifier")));
+    }
+
+    private static class DeathMarkTask extends TemporaryHandler {
+        private final LivingEntity target;
+        private final double duration;
+        private final double dps;
+        private final SkillMetadata skillMeta;
+        private final Death_Mark handler;
+        private int ti = 0;
+        private boolean cancelled;
+
+        DeathMarkTask(LivingEntity target, double duration, double dps, SkillMetadata skillMeta, Death_Mark handler) {
+            super(skillMeta.getCaster().getData());
+
+            this.target = target;
+            this.duration = duration;
+            this.dps = dps;
+            this.skillMeta = skillMeta;
+            this.handler = handler;
+        }
+
+        @Override
+        protected void onClose() {
+            cancelled = true;
+        }
+
+        private void start() {
+            SchedulerAdapter.get().runAtEntityLater(MythicLib.plugin, target, this::tick, 1);
+        }
+
+        private void tick() {
+            if (cancelled) return;
+
+            if (++ti > duration || target.isDead()) {
+                close();
+                return;
+            }
+
+            VParticle.INSTANT_EFFECT.spawnSafeSpell(target.getLocation(), 4, .2, 0, .2, 0);
+
+            if (ti % 20 == 0)
+                skillMeta.getCaster().attack(target, dps, false, handler.damageTypes);
+
+            SchedulerAdapter.get().runAtEntityLater(MythicLib.plugin, target, this::tick, 1);
+        }
     }
 }

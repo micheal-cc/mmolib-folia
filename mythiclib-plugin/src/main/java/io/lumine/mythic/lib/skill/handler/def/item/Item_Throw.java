@@ -1,5 +1,6 @@
 package io.lumine.mythic.lib.skill.handler.def.item;
 
+import io.lumine.mythic.lib.MythicLib;
 import io.lumine.mythic.lib.UtilityMethods;
 import io.lumine.mythic.lib.damage.DamageType;
 import io.lumine.mythic.lib.skill.SkillMetadata;
@@ -7,7 +8,7 @@ import io.lumine.mythic.lib.skill.handler.BuiltinSkillHandler;
 import io.lumine.mythic.lib.skill.handler.SkillHandler;
 import io.lumine.mythic.lib.skill.result.def.ItemSkillResult;
 import io.lumine.mythic.lib.util.NoClipItem;
-import io.lumine.mythic.lib.util.TemporaryHandler;
+import io.lumine.mythic.lib.util.scheduler.SchedulerAdapter;
 import io.lumine.mythic.lib.version.Sounds;
 import org.bukkit.Particle;
 import org.bukkit.configuration.ConfigurationSection;
@@ -15,7 +16,6 @@ import org.bukkit.entity.Entity;
 import org.bukkit.entity.LivingEntity;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
-import org.bukkit.scheduler.BukkitRunnable;
 import org.jetbrains.annotations.NotNull;
 
 import java.util.List;
@@ -44,23 +44,26 @@ public class Item_Throw extends SkillHandler<ItemSkillResult> {
         item.getEntity().setVelocity(result.getTarget().multiply(1.5 * skillMeta.getParameter("force")));
         caster.getWorld().playSound(caster.getLocation(), Sounds.ENTITY_SNOWBALL_THROW, 1, 0);
 
-        TemporaryHandler.timerTask(skillMeta.getCaster().getData(), 1, handler -> new BukkitRunnable() {
+        SchedulerAdapter.get().runAtEntity(MythicLib.plugin, item.getEntity(), new Runnable() {
             double ti = 0;
 
             public void run() {
                 if (ti++ > 20 || item.getEntity().isDead()) {
                     item.close();
-                    handler.close();
                     return;
                 }
 
                 item.getEntity().getWorld().spawnParticle(Particle.CRIT, item.getEntity().getLocation(), 0);
+                boolean hit = false;
                 for (Entity target : item.getEntity().getNearbyEntities(1, 1, 1))
                     if (UtilityMethods.canTarget(caster, target)) {
                         skillMeta.getCaster().attack((LivingEntity) target, skillMeta.getParameter("damage"), damageTypes);
                         item.close();
-                        handler.close();
+                        hit = true;
                     }
+
+                if (!hit)
+                    SchedulerAdapter.get().runAtEntityLater(MythicLib.plugin, item.getEntity(), this, 1);
             }
         });
     }

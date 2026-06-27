@@ -1,12 +1,13 @@
 package io.lumine.mythic.lib.skill.handler.def.simple;
 
+import io.lumine.mythic.lib.MythicLib;
 import io.lumine.mythic.lib.UtilityMethods;
 import io.lumine.mythic.lib.damage.DamageType;
 import io.lumine.mythic.lib.skill.SkillMetadata;
 import io.lumine.mythic.lib.skill.handler.BuiltinSkillHandler;
 import io.lumine.mythic.lib.skill.handler.SkillHandler;
 import io.lumine.mythic.lib.skill.result.def.SimpleSkillResult;
-import io.lumine.mythic.lib.util.TemporaryHandler;
+import io.lumine.mythic.lib.util.scheduler.SchedulerAdapter;
 import io.lumine.mythic.lib.version.Sounds;
 import io.lumine.mythic.lib.version.VParticle;
 import org.bukkit.Location;
@@ -16,7 +17,6 @@ import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.LivingEntity;
 import org.bukkit.entity.Player;
-import org.bukkit.scheduler.BukkitRunnable;
 import org.bukkit.util.Vector;
 import org.jetbrains.annotations.NotNull;
 
@@ -43,21 +43,18 @@ public class Firefly extends SkillHandler<SimpleSkillResult> {
 
         Player caster = skillMeta.getCaster().getPlayer();
 
-        TemporaryHandler.timerTask(skillMeta.getCaster().getData(), 1, handler -> new BukkitRunnable() {
+        new Object() {
             int j = 0;
 
-            public void run() {
-                if (j++ > duration) {
-                    handler.close();
+            void run() {
+                if (j++ > duration)
                     return;
-                }
 
                 if (caster.getLocation().getBlock().getType() == Material.WATER) {
                     caster.setVelocity(caster.getVelocity().multiply(3).setY(1.8));
                     caster.getWorld().playSound(caster.getLocation(), Sounds.BLOCK_FIRE_EXTINGUISH, 1, .5f);
                     caster.getWorld().spawnParticle(VParticle.EXPLOSION.get(), caster.getLocation().add(0, 1, 0), 32, 0, 0, 0, .2);
                     caster.getWorld().spawnParticle(Particle.CLOUD, caster.getLocation().add(0, 1, 0), 32, 0, 0, 0, .2);
-                    handler.close();
                     return;
                 }
 
@@ -73,7 +70,6 @@ public class Firefly extends SkillHandler<SimpleSkillResult> {
                         entity.setVelocity(caster.getVelocity().setY(0.3).multiply(1.7 * knockback));
                         caster.setVelocity(caster.getEyeLocation().getDirection().multiply(-3).setY(.5));
                         skillMeta.getCaster().attack((LivingEntity) entity, damage, damageTypes);
-                        handler.close();
                         return;
                     }
 
@@ -90,7 +86,9 @@ public class Firefly extends SkillHandler<SimpleSkillResult> {
 
                 caster.setVelocity(caster.getEyeLocation().getDirection());
                 caster.getWorld().playSound(caster.getLocation(), Sounds.ENTITY_FIREWORK_ROCKET_BLAST, 1, 1);
+
+                SchedulerAdapter.get().runAtEntityLater(MythicLib.plugin, caster, this::run, 1);
             }
-        });
+        }.run();
     }
 }

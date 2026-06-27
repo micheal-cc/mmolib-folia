@@ -4,6 +4,8 @@ import io.lumine.mythic.lib.MythicLib;
 import io.lumine.mythic.lib.api.player.MMOPlayerData;
 import io.lumine.mythic.lib.util.Tasks;
 import io.lumine.mythic.lib.util.lang3.Validate;
+import io.lumine.mythic.lib.util.scheduler.ScheduledTaskWrapper;
+import io.lumine.mythic.lib.util.scheduler.SchedulerAdapter;
 import io.lumine.mythic.lib.version.VersionUtils;
 import org.bukkit.Bukkit;
 import org.bukkit.entity.Player;
@@ -14,12 +16,12 @@ import org.bukkit.event.inventory.InventoryCloseEvent;
 import org.bukkit.event.inventory.InventoryDragEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.inventory.Inventory;
-import org.bukkit.scheduler.BukkitTask;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.Objects;
 import java.util.Stack;
+import java.util.function.Consumer;
 
 /**
  * Similar to `NavHost` in Kotlin Jetpack Compose. Keeps track
@@ -43,7 +45,7 @@ public class Navigator implements Listener {
     @Nullable
     private Inventory lastBukkitOpened;
     @Nullable
-    public BukkitTask backgroundTask;
+    public ScheduledTaskWrapper backgroundTask;
     private boolean canClose = true, closed = true;
 
     /**
@@ -212,7 +214,11 @@ public class Navigator implements Listener {
 
         Validate.isTrue(backgroundTask == null, "Background task already running");
 
-        backgroundTask = Bukkit.getScheduler().runTaskTimer(MythicLib.plugin, () -> {
+        scheduleBackgroundTask(backgroundRunnable, nextOpened.getBackgroundRunnablePeriod());
+    }
+
+    private void scheduleBackgroundTask(@NotNull Consumer<Inventory> backgroundRunnable, long period) {
+        backgroundTask = SchedulerAdapter.get().scheduleAtEntityLater(MythicLib.plugin, player, () -> {
             final var opened = Objects.requireNonNull(VersionUtils.getOpen(player).getTopInventory());
             final var tracked = getLastBukkitOpened();
 
@@ -223,7 +229,8 @@ public class Navigator implements Listener {
             }
 
             backgroundRunnable.accept(tracked);
-        }, nextOpened.getBackgroundRunnablePeriod(), nextOpened.getBackgroundRunnablePeriod());
+            if (backgroundTask != null) scheduleBackgroundTask(backgroundRunnable, period);
+        }, period);
     }
 
     private void haltBackgroundTask() {
@@ -246,7 +253,7 @@ public class Navigator implements Listener {
         else {
             onHold = true;
             final var upmost = openedInventories.peek();
-            Bukkit.getScheduler().runTaskLater(MythicLib.plugin, this::openLast, upmost.getCloseTimeOut());
+            SchedulerAdapter.get().runTaskLater(MythicLib.plugin, this::openLast, upmost.getCloseTimeOut());
         }
     }
 

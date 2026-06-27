@@ -11,8 +11,8 @@ import io.lumine.mythic.lib.script.util.expression.numeric.NumericExpression;
 import io.lumine.mythic.lib.skill.SkillMetadata;
 import io.lumine.mythic.lib.util.configobject.ConfigObject;
 import io.lumine.mythic.lib.util.lang3.Validate;
+import io.lumine.mythic.lib.util.scheduler.SchedulerAdapter;
 import org.bukkit.Location;
-import org.bukkit.scheduler.BukkitRunnable;
 import org.bukkit.util.Vector;
 import org.jetbrains.annotations.NotNull;
 
@@ -65,7 +65,7 @@ public class HelixMechanic extends Mechanic {
         Validate.isTrue(dir.lengthSquared() > 0, "Direction cannot be zero");
 
         final double yaw_i = UtilityMethods.getYawPitch(dir)[0] - yawSpread / 2;
-        new BukkitRunnable() {
+        new Object() {
 
             // Tick counter
             int counter = 0;
@@ -77,7 +77,6 @@ public class HelixMechanic extends Mechanic {
                      * code will makethe runnable loop forever.
                      */
                     if (counter++ >= points) {
-                        cancel();
                         return;
                     }
 
@@ -91,7 +90,9 @@ public class HelixMechanic extends Mechanic {
                         cast.cast(meta.clone(source, loc, null));
                     }
                 }
+
+                SchedulerAdapter.get().runAtLocationLater(MythicLib.plugin, source, this::run, timeInterval);
             }
-        }.runTaskTimer(MythicLib.plugin, 0, timeInterval);
+        }.run();
     }
 }

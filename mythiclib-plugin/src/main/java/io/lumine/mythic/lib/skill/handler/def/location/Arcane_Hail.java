@@ -1,12 +1,13 @@
 package io.lumine.mythic.lib.skill.handler.def.location;
 
+import io.lumine.mythic.lib.MythicLib;
 import io.lumine.mythic.lib.UtilityMethods;
 import io.lumine.mythic.lib.damage.DamageType;
 import io.lumine.mythic.lib.skill.SkillMetadata;
 import io.lumine.mythic.lib.skill.handler.BuiltinSkillHandler;
 import io.lumine.mythic.lib.skill.handler.SkillHandler;
 import io.lumine.mythic.lib.skill.result.def.LocationSkillResult;
-import io.lumine.mythic.lib.util.TemporaryHandler;
+import io.lumine.mythic.lib.util.scheduler.SchedulerAdapter;
 import io.lumine.mythic.lib.version.Sounds;
 import io.lumine.mythic.lib.version.VParticle;
 import org.bukkit.Location;
@@ -14,7 +15,6 @@ import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.LivingEntity;
 import org.bukkit.entity.Player;
-import org.bukkit.scheduler.BukkitRunnable;
 import org.bukkit.util.Vector;
 import org.jetbrains.annotations.NotNull;
 
@@ -44,12 +44,11 @@ public class Arcane_Hail extends SkillHandler<LocationSkillResult> {
         double duration = skillMeta.getParameter("duration") * 10;
         double radius = skillMeta.getParameter("radius");
 
-        TemporaryHandler.timerTask(skillMeta.getCaster().getData(), 2, handler -> new BukkitRunnable() {
+        new Object() {
             int j = 0;
 
-            public void run() {
+            void run() {
                 if (j++ > duration) {
-                    handler.close();
                     return;
                 }
 
@@ -64,8 +63,10 @@ public class Arcane_Hail extends SkillHandler<LocationSkillResult> {
                 Vector vector = new Vector(randomCoordMultiplier() * .03, .3, randomCoordMultiplier() * .03);
                 for (double k = 0; k < 60; k++)
                     loc1.getWorld().spawnParticle(VParticle.WITCH.get(), loc1.add(vector), 0);
+
+                SchedulerAdapter.get().runAtLocationLater(MythicLib.plugin, loc1, this::run, 2);
             }
-        });
+        }.run();
     }
 
     // random double between -1 and 1

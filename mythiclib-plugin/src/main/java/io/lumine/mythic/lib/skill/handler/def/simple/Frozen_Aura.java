@@ -1,11 +1,12 @@
 package io.lumine.mythic.lib.skill.handler.def.simple;
 
+import io.lumine.mythic.lib.MythicLib;
 import io.lumine.mythic.lib.UtilityMethods;
 import io.lumine.mythic.lib.skill.SkillMetadata;
 import io.lumine.mythic.lib.skill.handler.BuiltinSkillHandler;
 import io.lumine.mythic.lib.skill.handler.SkillHandler;
 import io.lumine.mythic.lib.skill.result.def.SimpleSkillResult;
-import io.lumine.mythic.lib.util.TemporaryHandler;
+import io.lumine.mythic.lib.util.scheduler.SchedulerAdapter;
 import io.lumine.mythic.lib.version.Sounds;
 import io.lumine.mythic.lib.version.VParticle;
 import io.lumine.mythic.lib.version.VPotionEffectType;
@@ -13,7 +14,6 @@ import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.LivingEntity;
 import org.bukkit.entity.Player;
-import org.bukkit.scheduler.BukkitRunnable;
 import org.jetbrains.annotations.NotNull;
 
 @BuiltinSkillHandler(mods = {"duration", "amplifier", "radius"})
@@ -35,15 +35,13 @@ public class Frozen_Aura extends SkillHandler<SimpleSkillResult> {
 
         Player caster = skillMeta.getCaster().getPlayer();
 
-        TemporaryHandler.timerTask(skillMeta.getCaster().getData(), 1, handler -> new BukkitRunnable() {
+        new Object() {
             double j = 0;
             int ti = 0;
 
-            public void run() {
-                if (ti++ > duration) {
-                    handler.close();
+            void run() {
+                if (ti++ > duration)
                     return;
-                }
 
                 j += Math.PI / 60;
                 for (double k = 0; k < Math.PI * 2; k += Math.PI / 2)
@@ -59,7 +57,9 @@ public class Frozen_Aura extends SkillHandler<SimpleSkillResult> {
                     for (Entity entity : UtilityMethods.getNearbyChunkEntities(caster.getLocation()))
                         if (entity.getLocation().distanceSquared(caster.getLocation()) < radiusSquared && UtilityMethods.canTarget(caster, entity))
                             UtilityMethods.forcePotionEffect((LivingEntity) entity, VPotionEffectType.SLOWNESS.get(), 2, (int) amplifier);
+
+                SchedulerAdapter.get().runAtEntityLater(MythicLib.plugin, caster, this::run, 1);
             }
-        });
+        }.run();
     }
 }

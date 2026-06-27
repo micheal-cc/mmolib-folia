@@ -30,7 +30,7 @@ public class CMIHologramFactory implements HologramFactory {
         CMI.getInstance().getHologramManager().addHologram(hologram);
         hologram.update();
 
-        Bukkit.getScheduler().scheduleSyncDelayedTask(MythicLib.plugin, () -> CMI.getInstance().getHologramManager().removeHolo(hologram), 20);
+        SchedulerAdapter.get().runAtLocationLater(MythicLib.plugin, loc, () -> CMI.getInstance().getHologramManager().removeHolo(hologram), 20);
     }*/
 
     @NotNull

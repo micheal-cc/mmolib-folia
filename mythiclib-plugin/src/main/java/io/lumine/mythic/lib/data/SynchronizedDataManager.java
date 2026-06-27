@@ -16,6 +16,7 @@ import io.lumine.mythic.lib.profile.SessionUpdateReason;
 import io.lumine.mythic.lib.util.Closeable;
 import io.lumine.mythic.lib.util.Tasks;
 import io.lumine.mythic.lib.util.lang3.Validate;
+import io.lumine.mythic.lib.util.scheduler.SchedulerAdapter;
 import org.bukkit.Bukkit;
 import org.bukkit.OfflinePlayer;
 import org.bukkit.entity.Player;
@@ -80,8 +81,8 @@ public abstract class SynchronizedDataManager<H extends SynchronizedDataHolder, 
             //UtilityMethods.debug(owning, "Data", "Applying database migrations...");
             this.database.setup();
 
-            Bukkit.getScheduler().runTaskAsynchronously(owning, saveQueue);
-            Bukkit.getScheduler().runTaskAsynchronously(owning, loadQueue);
+            SchedulerAdapter.get().runTaskAsynchronously(owning, saveQueue);
+            SchedulerAdapter.get().runTaskAsynchronously(owning, loadQueue);
             UtilityMethods.debug(owning, "Data", "Database ready");
         });
     }

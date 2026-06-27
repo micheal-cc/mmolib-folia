@@ -8,7 +8,7 @@ import io.lumine.mythic.lib.skill.SkillMetadata;
 import io.lumine.mythic.lib.skill.handler.BuiltinSkillHandler;
 import io.lumine.mythic.lib.skill.handler.SkillHandler;
 import io.lumine.mythic.lib.skill.result.def.SimpleSkillResult;
-import io.lumine.mythic.lib.util.TemporaryHandler;
+import io.lumine.mythic.lib.util.scheduler.SchedulerAdapter;
 import io.lumine.mythic.lib.version.Sounds;
 import io.lumine.mythic.lib.version.VParticle;
 import org.bukkit.Location;
@@ -17,7 +17,6 @@ import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.LivingEntity;
 import org.bukkit.entity.Player;
-import org.bukkit.scheduler.BukkitRunnable;
 import org.bukkit.util.Vector;
 import org.jetbrains.annotations.NotNull;
 
@@ -45,14 +44,12 @@ public class Burning_Hands extends SkillHandler<SimpleSkillResult> {
 
         Player caster = skillMeta.getCaster().getPlayer();
 
-        TemporaryHandler.timerTask(skillMeta.getCaster().getData(), 2, handler -> new BukkitRunnable() {
+        new Object() {
             int j = 0;
 
-            public void run() {
-                if (j++ > duration) {
-                    handler.close();
+            void run() {
+                if (j++ > duration)
                     return;
-                }
 
                 Location loc = caster.getLocation().add(0, 1.2, 0);
                 loc.getWorld().playSound(loc, Sounds.BLOCK_FIRE_AMBIENT, 1, 1);
@@ -74,7 +71,8 @@ public class Burning_Hands extends SkillHandler<SimpleSkillResult> {
                                 && MythicLib.plugin.getEntities().canInteract(caster, entity, InteractionType.OFFENSE_SKILL))
                             skillMeta.getCaster().attack((LivingEntity) entity, damage, damageTypes);
 
+                SchedulerAdapter.get().runAtEntityLater(MythicLib.plugin, caster, this::run, 2);
             }
-        });
+        }.run();
     }
 }

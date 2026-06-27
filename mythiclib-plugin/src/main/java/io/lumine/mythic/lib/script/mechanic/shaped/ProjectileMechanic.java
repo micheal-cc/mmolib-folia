@@ -8,10 +8,10 @@ import io.lumine.mythic.lib.script.util.expression.numeric.NumericExpression;
 import io.lumine.mythic.lib.skill.SkillMetadata;
 import io.lumine.mythic.lib.util.configobject.ConfigObject;
 import io.lumine.mythic.lib.util.lang3.Validate;
+import io.lumine.mythic.lib.util.scheduler.SchedulerAdapter;
 import org.bukkit.FluidCollisionMode;
 import org.bukkit.Location;
 import org.bukkit.entity.Entity;
-import org.bukkit.scheduler.BukkitRunnable;
 import org.bukkit.util.RayTraceResult;
 import org.bukkit.util.Vector;
 
@@ -72,7 +72,7 @@ public class ProjectileMechanic extends DirectionMechanic {
         final double projLifeSpan = lifeSpan.evaluate(meta);
         Validate.isTrue(projLifeSpan > 0, "Life span must be strictly positive (don't make it too low)");
 
-        new BukkitRunnable() {
+        new Object() {
 
             // Register for hit entities
             final List<Integer> hitEntities = hitLimit > 1 ? new ArrayList<>() : null;
@@ -87,9 +87,11 @@ public class ProjectileMechanic extends DirectionMechanic {
             // Projectile time counter
             int counter = 0;
 
-            public void run() {
+            boolean cancelled = false;
+
+            void tick() {
                 if (counter++ >= projLifeSpan) {
-                    cancel();
+                    cancelled = true;
                     return;
                 }
 
@@ -107,7 +109,7 @@ public class ProjectileMechanic extends DirectionMechanic {
 
                 if (onHitBlock != null && result.getHitBlock() != null) {
                     onHitBlock.cast(meta.clone(source, result.getHitPosition().toLocation(current.getWorld()), null));
-                    if (stopOnBlock) cancel();
+                    if (stopOnBlock) cancelled = true;
                 }
 
                 if (onHitEntity != null && result.getHitEntity() != null) {
@@ -115,11 +117,16 @@ public class ProjectileMechanic extends DirectionMechanic {
                     // Register entity hit
                     if (hitEntities != null && (hitEntities.size() + 1) < hitLimit) {
                         hitEntities.add(result.getHitEntity().getEntityId());
-                    } else cancel();
+                    } else cancelled = true;
 
                     onHitEntity.cast(meta.clone(source, result.getHitPosition().toLocation(current.getWorld()), result.getHitEntity()));
                 }
             }
-        }.runTaskTimer(MythicLib.plugin, 0, 1);
+
+            public void run() {
+                tick();
+                if (!cancelled) SchedulerAdapter.get().runAtLocationLater(MythicLib.plugin, current, this::run, 1);
+            }
+        }.run();
     }
 }

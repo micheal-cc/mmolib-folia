@@ -9,6 +9,7 @@ import io.lumine.mythic.lib.skill.SkillMetadata;
 import io.lumine.mythic.lib.skill.handler.BuiltinSkillHandler;
 import io.lumine.mythic.lib.skill.handler.SkillHandler;
 import io.lumine.mythic.lib.skill.result.def.AttackSkillResult;
+import io.lumine.mythic.lib.util.scheduler.SchedulerAdapter;
 import io.lumine.mythic.lib.version.Sounds;
 import io.lumine.mythic.lib.version.VParticle;
 import org.bukkit.Color;
@@ -20,7 +21,6 @@ import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
-import org.bukkit.scheduler.BukkitRunnable;
 import org.jetbrains.annotations.NotNull;
 
 import java.util.List;
@@ -51,11 +51,11 @@ public class Vampirism extends SkillHandler<AttackSkillResult> implements Listen
     }
 
     private static void playParticleEffect(Location loc) {
-        new BukkitRunnable() {
+        new Object() {
             double ti = 0;
             double dis = 0;
 
-            public void run() {
+            void run() {
                 for (int j1 = 0; j1 < 4; j1++) {
                     ti += .75;
                     dis += ti <= 10 ? .15 : -.15;
@@ -65,9 +65,12 @@ public class Vampirism extends SkillHandler<AttackSkillResult> implements Listen
                                 loc.clone().add(Math.cos(j + (ti / 20)) * dis, 0, Math.sin(j + (ti / 20)) * dis), 1,
                                 new Particle.DustOptions(Color.RED, 1));
                 }
-                if (ti >= 17) cancel();
+                if (ti >= 17)
+                    return;
+
+                SchedulerAdapter.get().runAtLocationLater(MythicLib.plugin, loc, this::run, 1);
             }
-        }.runTaskTimer(MythicLib.plugin, 0, 1);
+        }.run();
     }
 
     @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)

@@ -1,12 +1,13 @@
 package io.lumine.mythic.lib.skill.handler.def.location;
 
+import io.lumine.mythic.lib.MythicLib;
 import io.lumine.mythic.lib.UtilityMethods;
 import io.lumine.mythic.lib.damage.DamageType;
 import io.lumine.mythic.lib.skill.SkillMetadata;
 import io.lumine.mythic.lib.skill.handler.BuiltinSkillHandler;
 import io.lumine.mythic.lib.skill.handler.SkillHandler;
 import io.lumine.mythic.lib.skill.result.def.LocationSkillResult;
-import io.lumine.mythic.lib.util.TemporaryHandler;
+import io.lumine.mythic.lib.util.scheduler.SchedulerAdapter;
 import io.lumine.mythic.lib.version.Sounds;
 import io.lumine.mythic.lib.version.VParticle;
 import io.lumine.mythic.lib.version.VPotionEffectType;
@@ -16,7 +17,6 @@ import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.LivingEntity;
 import org.bukkit.entity.Player;
-import org.bukkit.scheduler.BukkitRunnable;
 import org.jetbrains.annotations.NotNull;
 
 import java.util.List;
@@ -41,12 +41,12 @@ public class Freezing_Curse extends SkillHandler<LocationSkillResult> {
         Location loc = result.getTarget();
         Player caster = skillMeta.getCaster().getPlayer();
 
-        TemporaryHandler.timerTask(skillMeta.getCaster().getData(), 1, handler -> new BukkitRunnable() {
+        new Object() {
             final double rads = Math.toRadians(caster.getEyeLocation().getYaw() - 90);
             double ti = rads;
             int j = 0;
 
-            public void run() {
+            void run() {
 
                 if (j++ % 2 == 0)
                     loc.getWorld().playSound(loc, Sounds.BLOCK_NOTE_BLOCK_PLING, 2, (float) (.5 + ((ti - rads) / (Math.PI * 2) * 1.5)));
@@ -72,9 +72,11 @@ public class Freezing_Curse extends SkillHandler<LocationSkillResult> {
                             UtilityMethods.forcePotionEffect((LivingEntity) entity, VPotionEffectType.SLOWNESS.get(), duration, (int) amplifier);
                         }
 
-                    handler.close();
+                    return;
                 }
+
+                SchedulerAdapter.get().runAtLocationLater(MythicLib.plugin, loc, this::run, 1);
             }
-        });
+        }.run();
     }
 }

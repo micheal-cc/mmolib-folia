@@ -9,6 +9,7 @@ import io.lumine.mythic.lib.skill.handler.BuiltinSkillHandler;
 import io.lumine.mythic.lib.skill.handler.SkillHandler;
 import io.lumine.mythic.lib.skill.result.def.VectorSkillResult;
 import io.lumine.mythic.lib.util.TemporaryHandler;
+import io.lumine.mythic.lib.util.scheduler.SchedulerAdapter;
 import io.lumine.mythic.lib.version.Sounds;
 import io.lumine.mythic.lib.version.VParticle;
 import org.bukkit.Color;
@@ -23,10 +24,8 @@ import org.bukkit.event.EventHandler;
 import org.bukkit.event.entity.EntityDamageByEntityEvent;
 import org.bukkit.potion.PotionEffect;
 import org.bukkit.potion.PotionEffectType;
-import org.bukkit.scheduler.BukkitRunnable;
 import org.bukkit.util.Vector;
 import org.jetbrains.annotations.NotNull;
-import org.jetbrains.annotations.Nullable;
 
 @BuiltinSkillHandler(mods = {"damage", "effect-duration", "duration"})
 public class Shulker_Missile extends SkillHandler<VectorSkillResult> {
@@ -44,19 +43,18 @@ public class Shulker_Missile extends SkillHandler<VectorSkillResult> {
     public void whenCast(VectorSkillResult result, SkillMetadata skillMeta) {
         final Player caster = skillMeta.getCaster().getPlayer();
 
-        TemporaryHandler.timerTask(skillMeta.getCaster().getData(), 3, handler -> new BukkitRunnable() {
+        SchedulerAdapter.get().runAtEntity(MythicLib.plugin, caster, new Runnable() {
             double n = 0;
 
             public void run() {
-                if (n++ > 3) {
-                    handler.close();
+                if (n++ > 3)
                     return;
-                }
 
                 caster.getWorld().playSound(caster.getLocation(), Sounds.ENTITY_WITHER_SHOOT, 2, 2);
                 ShulkerBullet shulkerBullet = (ShulkerBullet) caster.getWorld().spawnEntity(caster.getLocation().add(0, 1, 0), EntityType.SHULKER_BULLET);
                 shulkerBullet.setShooter(caster);
                 new ShulkerMissileHandler(skillMeta.getCaster(), shulkerBullet, result.getTarget(), (long) (skillMeta.getParameter("duration") * 20), skillMeta.getParameter("damage"), (int) (20 * skillMeta.getParameter("effect-duration")));
+                SchedulerAdapter.get().runAtEntityLater(MythicLib.plugin, caster, this, 3);
             }
         });
     }
@@ -79,19 +77,17 @@ public class Shulker_Missile extends SkillHandler<VectorSkillResult> {
             this.damage = damage;
             this.effectDuration = effectDuration;
 
-            runTask(runnable -> runnable.runTaskTimer(MythicLib.plugin, 0, 1));
-        }
-
-        @Override
-        protected @Nullable BukkitRunnable newTask() {
-            return new BukkitRunnable() {
+            SchedulerAdapter.get().runAtEntity(MythicLib.plugin, bullet, new Runnable() {
                 double ti = 0;
 
                 public void run() {
                     if (bullet.isDead() || ti++ >= duration) close();
-                    else bullet.setVelocity(vel);
+                    else {
+                        bullet.setVelocity(vel);
+                        SchedulerAdapter.get().runAtEntityLater(MythicLib.plugin, bullet, this, 1);
+                    }
                 }
-            };
+            });
         }
 
         @Override
@@ -111,7 +107,7 @@ public class Shulker_Missile extends SkillHandler<VectorSkillResult> {
             final LivingEntity entity = (LivingEntity) event.getEntity();
             event.setDamage(damage);
 
-            new BukkitRunnable() {
+            SchedulerAdapter.get().runAtEntity(MythicLib.plugin, entity, new Runnable() {
                 final Location loc = entity.getLocation();
                 double y = 0;
 
@@ -130,9 +126,10 @@ public class Shulker_Missile extends SkillHandler<VectorSkillResult> {
                             loc.getWorld().spawnParticle(VParticle.REDSTONE.get(), loc.clone().add(Math.cos(xz), y, Math.sin(xz)), 1, new Particle.DustOptions(Color.MAROON, 1));
                         }
                     }
-                    if (y >= 2) cancel();
+                    if (y < 2)
+                        SchedulerAdapter.get().runAtEntityLater(MythicLib.plugin, entity, this, 1);
                 }
-            }.runTaskTimer(MythicLib.plugin, 0, 1);
+            });
         }
     }
 }

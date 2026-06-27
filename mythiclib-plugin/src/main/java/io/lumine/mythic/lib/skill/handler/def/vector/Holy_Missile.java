@@ -1,12 +1,13 @@
 package io.lumine.mythic.lib.skill.handler.def.vector;
 
+import io.lumine.mythic.lib.MythicLib;
 import io.lumine.mythic.lib.UtilityMethods;
 import io.lumine.mythic.lib.damage.DamageType;
 import io.lumine.mythic.lib.skill.SkillMetadata;
 import io.lumine.mythic.lib.skill.handler.BuiltinSkillHandler;
 import io.lumine.mythic.lib.skill.handler.SkillHandler;
 import io.lumine.mythic.lib.skill.result.def.VectorSkillResult;
-import io.lumine.mythic.lib.util.TemporaryHandler;
+import io.lumine.mythic.lib.util.scheduler.SchedulerAdapter;
 import io.lumine.mythic.lib.version.Sounds;
 import io.lumine.mythic.lib.version.VParticle;
 import org.bukkit.Location;
@@ -14,7 +15,6 @@ import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.LivingEntity;
 import org.bukkit.entity.Player;
-import org.bukkit.scheduler.BukkitRunnable;
 import org.bukkit.util.Vector;
 import org.jetbrains.annotations.NotNull;
 
@@ -43,25 +43,21 @@ public class Holy_Missile extends SkillHandler<VectorSkillResult> {
         double damage = skillMeta.getParameter("damage");
 
         caster.getWorld().playSound(caster.getLocation(), Sounds.ENTITY_FIREWORK_ROCKET_BLAST, 1, 1);
-        TemporaryHandler.timerTask(skillMeta.getCaster().getData(), 1, handler -> new BukkitRunnable() {
+        new Runnable() {
             final Vector vec = result.getTarget().multiply(.45);
             final Location loc = caster.getLocation().clone().add(0, 1.3, 0);
             double ti = 0;
 
             public void run() {
-                if (ti++ > duration) {
-                    handler.close();
+                if (ti++ > duration)
                     return;
-                }
 
                 loc.getWorld().playSound(loc, Sounds.BLOCK_NOTE_BLOCK_HAT, 2, 1);
                 List<Entity> entities = UtilityMethods.getNearbyChunkEntities(loc);
                 for (int j = 0; j < 2; j++) {
                     loc.add(vec);
-                    if (loc.getBlock().getType().isSolid()) {
-                        handler.close();
+                    if (loc.getBlock().getType().isSolid())
                         return;
-                    }
 
                     for (double i = -Math.PI; i < Math.PI; i += Math.PI / 2) {
                         Vector v = new Vector(Math.cos(i + ti / 4), Math.sin(i + ti / 4), 0);
@@ -75,12 +71,11 @@ public class Holy_Missile extends SkillHandler<VectorSkillResult> {
                             loc.getWorld().spawnParticle(VParticle.FIREWORK.get(), loc, 32, 0, 0, 0, .2);
                             loc.getWorld().playSound(loc, Sounds.ENTITY_GENERIC_EXPLODE, 2, 1);
                             skillMeta.getCaster().attack((LivingEntity) entity, damage, damageTypes);
-                            handler.close();
                             return;
                         }
                 }
+                SchedulerAdapter.get().runAtLocationLater(MythicLib.plugin, loc, this, 1);
             }
-        });
+        }.run();
     }
 }
-

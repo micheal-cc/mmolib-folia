@@ -11,7 +11,7 @@ import org.bukkit.Location;
 import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.entity.LivingEntity;
 import org.bukkit.entity.Player;
-import org.bukkit.scheduler.BukkitRunnable;
+import io.lumine.mythic.lib.util.scheduler.SchedulerAdapter;
 import org.jetbrains.annotations.NotNull;
 
 @BuiltinSkillHandler
@@ -39,7 +39,7 @@ public class Confuse extends SkillHandler<TargetSkillResult> {
     }
 
     private void playParticleEffect(Location loc, double startAngle) {
-        new BukkitRunnable() {
+        final Runnable task = new Runnable() {
             double ti = startAngle;
 
             public void run() {
@@ -48,8 +48,10 @@ public class Confuse extends SkillHandler<TargetSkillResult> {
                     Location loc1 = loc.clone().add(Math.cos(ti), 1, Math.sin(ti));
                     loc.getWorld().spawnParticle(VParticle.WITCH.get(), loc1, 0);
                 }
-                if (ti >= Math.PI * 2 + startAngle) cancel();
+                if (ti < Math.PI * 2 + startAngle)
+                    SchedulerAdapter.get().runAtLocationLater(MythicLib.plugin, loc, this, 1);
             }
-        }.runTaskTimer(MythicLib.plugin, 0, 1);
+        };
+        SchedulerAdapter.get().runAtLocationLater(MythicLib.plugin, loc, task, 1);
     }
 }

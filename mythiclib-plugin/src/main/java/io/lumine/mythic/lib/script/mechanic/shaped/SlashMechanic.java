@@ -10,8 +10,8 @@ import io.lumine.mythic.lib.skill.SkillMetadata;
 import io.lumine.mythic.lib.util.EntityLocationType;
 import io.lumine.mythic.lib.util.configobject.ConfigObject;
 import io.lumine.mythic.lib.util.lang3.Validate;
+import io.lumine.mythic.lib.util.scheduler.SchedulerAdapter;
 import org.bukkit.Location;
-import org.bukkit.scheduler.BukkitRunnable;
 import org.bukkit.util.Vector;
 import org.jetbrains.annotations.NotNull;
 
@@ -65,7 +65,7 @@ public class SlashMechanic extends Mechanic {
         final Vector radialAxis = dir.clone().normalize();
         final Vector slashDirection = dir.clone().setY(0).rotateAroundY(-Math.PI / 2).rotateAroundAxis(radialAxis, Math.toRadians(angle)).normalize();
 
-        new BukkitRunnable() {
+        new Object() {
 
             // Tick counter
             int counter = 0;
@@ -81,7 +81,6 @@ public class SlashMechanic extends Mechanic {
                      * code will make the runnable loop forever.
                      */
                     if (counter++ >= points) {
-                        cancel();
                         return;
                     }
 
@@ -94,7 +93,9 @@ public class SlashMechanic extends Mechanic {
                     Location intermediate = current.clone().add(dir.clone().multiply(distance * Math.sqrt(1 - x * x)));
                     cast.cast(meta.clone(source, intermediate, null));
                 }
+
+                SchedulerAdapter.get().runAtLocationLater(MythicLib.plugin, source, this::run, timeInterval);
             }
-        }.runTaskTimer(MythicLib.plugin, 0, timeInterval);
+        }.run();
     }
 }

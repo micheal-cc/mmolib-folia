@@ -1,12 +1,13 @@
 package io.lumine.mythic.lib.skill.handler.def.vector;
 
+import io.lumine.mythic.lib.MythicLib;
 import io.lumine.mythic.lib.UtilityMethods;
 import io.lumine.mythic.lib.damage.DamageType;
 import io.lumine.mythic.lib.skill.SkillMetadata;
 import io.lumine.mythic.lib.skill.handler.BuiltinSkillHandler;
 import io.lumine.mythic.lib.skill.handler.SkillHandler;
 import io.lumine.mythic.lib.skill.result.def.VectorSkillResult;
-import io.lumine.mythic.lib.util.TemporaryHandler;
+import io.lumine.mythic.lib.util.scheduler.SchedulerAdapter;
 import io.lumine.mythic.lib.version.Sounds;
 import io.lumine.mythic.lib.version.VPotionEffectType;
 import org.bukkit.Location;
@@ -15,7 +16,6 @@ import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.LivingEntity;
 import org.bukkit.entity.Player;
-import org.bukkit.scheduler.BukkitRunnable;
 import org.bukkit.util.Vector;
 import org.jetbrains.annotations.NotNull;
 
@@ -45,7 +45,7 @@ public class Earthquake extends SkillHandler<VectorSkillResult> {
         double slowDuration = skillMeta.getParameter("duration");
         double slowAmplifier = skillMeta.getParameter("amplifier");
 
-        TemporaryHandler.timerTask(skillMeta.getCaster().getData(), 1, handler -> new BukkitRunnable() {
+        new Runnable() {
             final Vector vec = result.getTarget().setY(0);
             final Location loc = caster.getLocation();
             final List<Integer> hit = new ArrayList<>();
@@ -53,10 +53,8 @@ public class Earthquake extends SkillHandler<VectorSkillResult> {
 
             public void run() {
                 ti++;
-                if (ti > 20) {
-                    handler.close();
+                if (ti > 20)
                     return;
-                }
 
                 loc.add(vec);
                 loc.getWorld().spawnParticle(Particle.CLOUD, loc, 5, .5, 0, .5, 0);
@@ -68,7 +66,8 @@ public class Earthquake extends SkillHandler<VectorSkillResult> {
                         skillMeta.getCaster().attack((LivingEntity) entity, damage, damageTypes);
                         UtilityMethods.forcePotionEffect((LivingEntity) entity, VPotionEffectType.SLOWNESS.get(), slowDuration, (int) slowAmplifier);
                     }
+                SchedulerAdapter.get().runAtLocationLater(MythicLib.plugin, loc, this, 1);
             }
-        });
+        }.run();
     }
 }

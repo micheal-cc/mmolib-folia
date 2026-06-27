@@ -3,6 +3,7 @@ package io.lumine.mythic.lib.util;
 import io.lumine.mythic.lib.MythicLib;
 import io.lumine.mythic.lib.api.event.IndicatorDisplayEvent;
 import io.lumine.mythic.lib.hologram.Hologram;
+import io.lumine.mythic.lib.util.scheduler.SchedulerAdapter;
 import org.bukkit.Bukkit;
 import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.entity.Entity;
@@ -82,7 +83,7 @@ public class IndicatorConfig {
 
         // No movement
         if (!move)
-            Bukkit.getScheduler().runTaskLater(MythicLib.plugin, holo::despawn, lifespan);
+            SchedulerAdapter.get().runAtLocationLater(MythicLib.plugin, loc, holo::despawn, lifespan);
         else holo.flyOut(this, dir);
     }
 }

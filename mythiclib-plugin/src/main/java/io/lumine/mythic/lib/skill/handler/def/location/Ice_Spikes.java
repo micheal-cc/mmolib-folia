@@ -1,5 +1,6 @@
 package io.lumine.mythic.lib.skill.handler.def.location;
 
+import io.lumine.mythic.lib.MythicLib;
 import io.lumine.mythic.lib.UtilityMethods;
 import io.lumine.mythic.lib.damage.DamageType;
 import io.lumine.mythic.lib.skill.SkillMetadata;
@@ -7,7 +8,7 @@ import io.lumine.mythic.lib.skill.handler.BuiltinSkillHandler;
 import io.lumine.mythic.lib.skill.handler.SkillHandler;
 import io.lumine.mythic.lib.skill.result.def.LocationSkillResult;
 import io.lumine.mythic.lib.util.Line3D;
-import io.lumine.mythic.lib.util.TemporaryHandler;
+import io.lumine.mythic.lib.util.scheduler.SchedulerAdapter;
 import io.lumine.mythic.lib.version.Sounds;
 import io.lumine.mythic.lib.version.VParticle;
 import io.lumine.mythic.lib.version.VPotionEffectType;
@@ -17,7 +18,6 @@ import org.bukkit.entity.Entity;
 import org.bukkit.entity.LivingEntity;
 import org.bukkit.entity.Player;
 import org.bukkit.potion.PotionEffect;
-import org.bukkit.scheduler.BukkitRunnable;
 import org.bukkit.util.Vector;
 import org.jetbrains.annotations.NotNull;
 
@@ -49,16 +49,13 @@ public class Ice_Spikes extends SkillHandler<LocationSkillResult> {
         double damage = skillMeta.getParameter("damage");
         int slow = (int) (20 * skillMeta.getParameter("slow"));
 
-        TemporaryHandler.timerTask(skillMeta.getCaster().getData(), 5, handler -> new BukkitRunnable() {
+        new Object() {
             int j = 0;
 
-            @Override
-            public void run() {
+            void run() {
 
-                if (j++ > 8) {
-                    handler.close();
+                if (j++ > 8)
                     return;
-                }
 
                 Location loc1 = loc.clone().add(offset() * RADIUS, 0, offset() * RADIUS).add(0, 2, 0);
                 loc.getWorld().spawnParticle(VParticle.FIREWORK.get(), loc1, 32, 0, 2, 0, 0);
@@ -71,8 +68,10 @@ public class Ice_Spikes extends SkillHandler<LocationSkillResult> {
                         skillMeta.getCaster().attack((LivingEntity) entity, damage, damageTypes);
                         ((LivingEntity) entity).addPotionEffect(new PotionEffect(VPotionEffectType.SLOWNESS.get(), slow, 0));
                     }
+
+                SchedulerAdapter.get().runAtLocationLater(MythicLib.plugin, loc1, this::run, 5);
             }
-        });
+        }.run();
     }
 
     private double offset() {

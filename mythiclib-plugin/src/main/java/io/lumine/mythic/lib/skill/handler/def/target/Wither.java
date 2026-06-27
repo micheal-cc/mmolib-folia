@@ -14,7 +14,7 @@ import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.entity.LivingEntity;
 import org.bukkit.potion.PotionEffect;
 import org.bukkit.potion.PotionEffectType;
-import org.bukkit.scheduler.BukkitRunnable;
+import io.lumine.mythic.lib.util.scheduler.SchedulerAdapter;
 import org.jetbrains.annotations.NotNull;
 
 @BuiltinSkillHandler(mods = {"duration", "amplifier"})
@@ -39,11 +39,11 @@ public class Wither extends SkillHandler<TargetSkillResult> {
     }
 
     private void playParticleEffect(Location loc) {
-        new BukkitRunnable() {
+        final Runnable task = new Runnable() {
             double y = 0;
 
             public void run() {
-                if (y > 3) cancel();
+                boolean stop = y > 3;
 
                 for (int j1 = 0; j1 < 3; j1++) {
                     y += .07;
@@ -54,7 +54,11 @@ public class Wither extends SkillHandler<TargetSkillResult> {
                         loc.getWorld().spawnParticle(VParticle.REDSTONE.get(), loc.clone().add(x, y, z), 1, new Particle.DustOptions(Color.BLACK, 1));
                     }
                 }
+
+                if (!stop)
+                    SchedulerAdapter.get().runAtLocationLater(MythicLib.plugin, loc, this, 1);
             }
-        }.runTaskTimer(MythicLib.plugin, 0, 1);
+        };
+        SchedulerAdapter.get().runAtLocationLater(MythicLib.plugin, loc, task, 1);
     }
 }

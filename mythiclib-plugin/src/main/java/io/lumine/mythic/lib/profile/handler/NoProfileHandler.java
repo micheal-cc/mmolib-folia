@@ -4,7 +4,7 @@ import io.lumine.mythic.lib.MythicLib;
 import io.lumine.mythic.lib.api.player.MMOPlayerData;
 import io.lumine.mythic.lib.module.MMOPlugin;
 import io.lumine.mythic.lib.profile.SessionUpdateReason;
-import org.bukkit.Bukkit;
+import io.lumine.mythic.lib.util.scheduler.SchedulerAdapter;
 import org.bukkit.NamespacedKey;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
@@ -27,7 +27,7 @@ public class NoProfileHandler implements ProfileHandler {
     @Override
     public void onStartup() {
         // TODO improve implementation
-        Bukkit.getScheduler().runTaskLater(MythicLib.plugin, () -> {
+        SchedulerAdapter.get().runTaskLater(MythicLib.plugin, () -> {
             MMOPlayerData.getLoaded().forEach(data -> data.chooseProfile(null, SessionUpdateReason.LOGIN));
         }, 20);
     }

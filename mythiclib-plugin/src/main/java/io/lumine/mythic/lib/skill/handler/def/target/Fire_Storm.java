@@ -1,5 +1,6 @@
 package io.lumine.mythic.lib.skill.handler.def.target;
 
+import io.lumine.mythic.lib.MythicLib;
 import io.lumine.mythic.lib.damage.DamageType;
 import io.lumine.mythic.lib.skill.SkillMetadata;
 import io.lumine.mythic.lib.skill.handler.BuiltinSkillHandler;
@@ -7,13 +8,13 @@ import io.lumine.mythic.lib.skill.handler.SkillHandler;
 import io.lumine.mythic.lib.skill.result.def.TargetSkillResult;
 import io.lumine.mythic.lib.util.ParabolicProjectile;
 import io.lumine.mythic.lib.util.TemporaryHandler;
+import io.lumine.mythic.lib.util.scheduler.SchedulerAdapter;
 import io.lumine.mythic.lib.version.Sounds;
 import io.lumine.mythic.lib.version.VParticle;
 import org.bukkit.Particle;
 import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.entity.LivingEntity;
 import org.bukkit.entity.Player;
-import org.bukkit.scheduler.BukkitRunnable;
 import org.bukkit.util.Vector;
 import org.jetbrains.annotations.NotNull;
 
@@ -43,29 +44,61 @@ public class Fire_Storm extends SkillHandler<TargetSkillResult> {
         final int ignite = (int) (20 * skillMeta.getParameter("ignite"));
 
         caster.getPlayer().getWorld().playSound(caster.getPlayer().getLocation(), Sounds.ENTITY_FIREWORK_ROCKET_BLAST, 1, 1);
-        TemporaryHandler.timerTask(skillMeta.getCaster().getData(), 4, handler -> new BukkitRunnable() {
-            int j = 0;
+        new FireStormTask(caster, target, damage, ignite, skillMeta, this).start();
+    }
 
-            @Override
-            public void run() {
-                if (j++ > 5 || target.isDead() || !caster.getPlayer().getWorld().equals(target.getWorld())) {
-                    handler.close();
-                    return;
-                }
+    private static class FireStormTask extends TemporaryHandler {
+        private final Player caster;
+        private final LivingEntity target;
+        private final double damage;
+        private final int ignite;
+        private final SkillMetadata skillMeta;
+        private final Fire_Storm handler;
+        private int j = 0;
+        private boolean cancelled;
 
-                // TODO dynamic target location
+        FireStormTask(Player caster, LivingEntity target, double damage, int ignite, SkillMetadata skillMeta, Fire_Storm handler) {
+            super(skillMeta.getCaster().getData());
 
-                caster.getPlayer().getWorld().playSound(caster.getPlayer().getLocation(), Sounds.BLOCK_FIRE_AMBIENT, 1, 1);
-                new ParabolicProjectile(caster.getPlayer().getLocation().add(0, 1, 0), target.getLocation().add(0, target.getHeight() / 2, 0),
-                        randomVector(caster.getPlayer()), () -> {
-                    target.getWorld().playSound(target.getLocation(), Sounds.ENTITY_FIREWORK_ROCKET_TWINKLE, 1, 2);
-                    target.getWorld().spawnParticle(VParticle.SMOKE.get(), target.getLocation().add(0, target.getHeight() / 2, 0), 8, 0, 0, 0, .15);
-                    skillMeta.getCaster().attack(target, damage, damageTypes);
-                    target.setFireTicks(ignite);
+            this.caster = caster;
+            this.target = target;
+            this.damage = damage;
+            this.ignite = ignite;
+            this.skillMeta = skillMeta;
+            this.handler = handler;
+        }
 
-                }, 2, Particle.FLAME);
+        @Override
+        protected void onClose() {
+            cancelled = true;
+        }
+
+        private void start() {
+            SchedulerAdapter.get().runAtEntityLater(MythicLib.plugin, caster, this::tick, 4);
+        }
+
+        private void tick() {
+            if (cancelled) return;
+
+            if (j++ > 5 || target.isDead() || !caster.getPlayer().getWorld().equals(target.getWorld())) {
+                close();
+                return;
             }
-        });
+
+            // TODO dynamic target location
+
+            caster.getPlayer().getWorld().playSound(caster.getPlayer().getLocation(), Sounds.BLOCK_FIRE_AMBIENT, 1, 1);
+            new ParabolicProjectile(caster.getPlayer().getLocation().add(0, 1, 0), target.getLocation().add(0, target.getHeight() / 2, 0),
+                    handler.randomVector(caster.getPlayer()), () -> {
+                target.getWorld().playSound(target.getLocation(), Sounds.ENTITY_FIREWORK_ROCKET_TWINKLE, 1, 2);
+                target.getWorld().spawnParticle(VParticle.SMOKE.get(), target.getLocation().add(0, target.getHeight() / 2, 0), 8, 0, 0, 0, .15);
+                skillMeta.getCaster().attack(target, damage, handler.damageTypes);
+                target.setFireTicks(ignite);
+
+            }, 2, Particle.FLAME);
+
+            SchedulerAdapter.get().runAtEntityLater(MythicLib.plugin, caster, this::tick, 4);
+        }
     }
 
     private Vector randomVector(Player player) {

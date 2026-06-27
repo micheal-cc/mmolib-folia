@@ -8,6 +8,7 @@ import io.lumine.mythic.lib.skill.handler.BuiltinSkillHandler;
 import io.lumine.mythic.lib.skill.handler.SkillHandler;
 import io.lumine.mythic.lib.skill.result.def.SimpleSkillResult;
 import io.lumine.mythic.lib.util.TemporaryHandler;
+import io.lumine.mythic.lib.util.scheduler.SchedulerAdapter;
 import io.lumine.mythic.lib.version.Sounds;
 import io.lumine.mythic.lib.version.VParticle;
 import org.bukkit.Bukkit;
@@ -18,9 +19,7 @@ import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.entity.EntityDamageByEntityEvent;
 import org.bukkit.event.entity.EntityTargetEvent;
-import org.bukkit.scheduler.BukkitRunnable;
 import org.jetbrains.annotations.NotNull;
-import org.jetbrains.annotations.Nullable;
 
 @BuiltinSkillHandler(mods = {"duration", "deception"})
 public class Shadow_Veil extends SkillHandler<SimpleSkillResult> {
@@ -62,6 +61,10 @@ public class Shadow_Veil extends SkillHandler<SimpleSkillResult> {
          */
         int hitsLeft;
 
+        private double ti = 0;
+        private double y = 0;
+        private volatile boolean closed;
+
 
         public ShadowVeilEffect(PlayerMetadata caster, double duration, int hitsLeft) {
             this.player = caster.getPlayer();
@@ -70,37 +73,33 @@ public class Shadow_Veil extends SkillHandler<SimpleSkillResult> {
             this.loc = player.getLocation();
             this.hitsLeft = hitsLeft;
 
-            runTask(r -> r.runTaskTimer(MythicLib.plugin, 0, 1));
+            SchedulerAdapter.get().runAtLocationLater(MythicLib.plugin, loc, this::run, 1);
         }
 
-        @Override
-        protected @Nullable BukkitRunnable newTask() {
-            return new BukkitRunnable() {
-                double ti = 0;
-                double y = 0;
+        private void run() {
+            if (closed)
+                return;
 
-                @Override
-                public void run() {
-                    if (ti++ > duration * 20 || UtilityMethods.isInvalidated(caster)) {
-                        close();
-                        return;
+            if (ti++ > duration * 20 || UtilityMethods.isInvalidated(caster)) {
+                close();
+                return;
+            }
+
+            if (y < 4)
+                for (int j1 = 0; j1 < 5; j1++) {
+                    y += .04;
+                    for (int j = 0; j < 4; j++) {
+                        double a = y * Math.PI * .8 + (j * Math.PI / 2);
+                        player.getWorld().spawnParticle(VParticle.LARGE_SMOKE.get(), loc.clone().add(Math.cos(a) * 2.5, y, Math.sin(a) * 2.5), 0);
                     }
-
-                    if (y < 4)
-                        for (int j1 = 0; j1 < 5; j1++) {
-                            y += .04;
-                            for (int j = 0; j < 4; j++) {
-                                double a = y * Math.PI * .8 + (j * Math.PI / 2);
-                                player.getWorld().spawnParticle(VParticle.LARGE_SMOKE.get(), loc.clone().add(Math.cos(a) * 2.5, y, Math.sin(a) * 2.5), 0);
-                            }
-                        }
-
                 }
-            };
+
+            SchedulerAdapter.get().runAtLocationLater(MythicLib.plugin, loc, this::run, 1);
         }
 
         @Override
         protected void onClose() {
+            closed = true;
             player.getWorld().spawnParticle(VParticle.LARGE_SMOKE.get(), player.getLocation().add(0, 1, 0), 32, 0, 0, 0, .13);
             player.getWorld().playSound(player.getLocation(), Sounds.ENTITY_ENDERMAN_TELEPORT, 3, 0);
 

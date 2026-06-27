@@ -22,7 +22,7 @@ import org.bukkit.event.Listener;
 import org.bukkit.event.inventory.*;
 import org.bukkit.inventory.Inventory;
 import org.bukkit.inventory.ItemStack;
-import org.bukkit.scheduler.BukkitRunnable;
+import io.lumine.mythic.lib.util.scheduler.SchedulerAdapter;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -378,19 +378,17 @@ public class MythicCraftingManager implements Listener {
             mapping.applyToResultInventory(inven, new MythicRecipeInventory(), false);
         }
 
-        (new BukkitRunnable() {
-            public void run() {
-                //RDR//log("\u00a78RDR \u00a746\u00a77 Tick waited, checking...");
-                //ISPM//for (int i = 0; i < inven.getSize(); i++) { MythicCraftingManager.log("\u00a78After Tick \u00a7d@" + i + " \u00a7f" + SilentNumbers.getItemName(inven.getItem(i))); }
+        SchedulerAdapter.get().runAtEntityLater(MythicLib.plugin, event.getWhoClicked(), () -> {
+            //RDR//log("\u00a78RDR \u00a746\u00a77 Tick waited, checking...");
+            //ISPM//for (int i = 0; i < inven.getSize(); i++) { MythicCraftingManager.log("\u00a78After Tick \u00a7d@" + i + " \u00a7f" + SilentNumbers.getItemName(inven.getItem(i))); }
 
-                ArrayList<Player> p = new ArrayList<>(); for (HumanEntity e : viewers) {if (e instanceof Player) { p.add((Player) e);}}
-                boolean res = displayResult(mapping, inven, liveRecipes, p, event.getWhoClicked().getUniqueId(), event);
+            ArrayList<Player> p = new ArrayList<>(); for (HumanEntity e : viewers) {if (e instanceof Player) { p.add((Player) e);}}
+            boolean res = displayResult(mapping, inven, liveRecipes, p, event.getWhoClicked().getUniqueId(), event);
 
-                //RDR//log("\u00a78RDR \u00a746.5\u00a77 Tick finished, result:\u00a7c " + res);
+            //RDR//log("\u00a78RDR \u00a746.5\u00a77 Tick finished, result:\u00a7c " + res);
 
-                //ISPM//for (int i = 0; i < inven.getSize(); i++) { MythicCraftingManager.log("\u00a78Post Display \u00a7c@" + i + " \u00a7f" + SilentNumbers.getItemName(inven.getItem(i))); }
-            }
-        }).runTaskLater(MythicLib.plugin, 1L);
+            //ISPM//for (int i = 0; i < inven.getSize(); i++) { MythicCraftingManager.log("\u00a78Post Display \u00a7c@" + i + " \u00a7f" + SilentNumbers.getItemName(inven.getItem(i))); }
+        }, 1L);
 
 
         //ISPM//for (int i = 0; i < inven.getSize(); i++) { MythicCraftingManager.log("\u00a78Pre Tick \u00a73@" + i + " \u00a7f" + SilentNumbers.getItemName(inven.getItem(i))); }

@@ -1,12 +1,12 @@
 package io.lumine.mythic.lib.util;
 
 import io.lumine.mythic.lib.MythicLib;
+import io.lumine.mythic.lib.util.scheduler.SchedulerAdapter;
 import org.bukkit.Location;
 import org.bukkit.Particle;
 import org.bukkit.entity.Entity;
-import org.bukkit.scheduler.BukkitRunnable;
 
-public class SmallParticleEffect extends BukkitRunnable {
+public class SmallParticleEffect {
     private final Location loc;
     private final Particle particle;
     private final double r;
@@ -22,15 +22,17 @@ public class SmallParticleEffect extends BukkitRunnable {
         this.particle = particle;
         this.r = r;
 
-        runTaskTimer(MythicLib.plugin, 0, 1);
+        SchedulerAdapter.get().runAtLocation(MythicLib.plugin, loc, this::run);
     }
 
     public void run() {
-        if (t > Math.PI * 2) cancel();
+        final boolean stop = t > Math.PI * 2;
 
         for (int k = 0; k < 3; k++) {
             t += Math.PI / 10;
             loc.getWorld().spawnParticle(particle, loc.clone().add(r * Math.cos(t), t / Math.PI / 2, r * Math.sin(t)), 0);
         }
+
+        if (!stop) SchedulerAdapter.get().runAtLocationLater(MythicLib.plugin, loc, this::run, 1);
     }
 }

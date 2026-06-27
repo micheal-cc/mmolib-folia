@@ -1,12 +1,13 @@
 package io.lumine.mythic.lib.skill.handler.def.vector;
 
+import io.lumine.mythic.lib.MythicLib;
 import io.lumine.mythic.lib.UtilityMethods;
 import io.lumine.mythic.lib.damage.DamageType;
 import io.lumine.mythic.lib.skill.SkillMetadata;
 import io.lumine.mythic.lib.skill.handler.BuiltinSkillHandler;
 import io.lumine.mythic.lib.skill.handler.SkillHandler;
 import io.lumine.mythic.lib.skill.result.def.VectorSkillResult;
-import io.lumine.mythic.lib.util.TemporaryHandler;
+import io.lumine.mythic.lib.util.scheduler.SchedulerAdapter;
 import io.lumine.mythic.lib.version.Sounds;
 import io.lumine.mythic.lib.version.VParticle;
 import io.lumine.mythic.lib.version.VPotionEffectType;
@@ -18,7 +19,6 @@ import org.bukkit.entity.Entity;
 import org.bukkit.entity.LivingEntity;
 import org.bukkit.entity.Player;
 import org.bukkit.potion.PotionEffect;
-import org.bukkit.scheduler.BukkitRunnable;
 import org.bukkit.util.Vector;
 import org.jetbrains.annotations.NotNull;
 
@@ -44,25 +44,21 @@ public class Ice_Crystal extends SkillHandler<VectorSkillResult> {
         Player caster = skillMeta.getCaster().getPlayer();
 
         caster.getWorld().playSound(caster.getLocation(), Sounds.ENTITY_FIREWORK_ROCKET_BLAST, 1, 1);
-        TemporaryHandler.timerTask(skillMeta.getCaster().getData(), 1, handler -> new BukkitRunnable() {
+        new Runnable() {
             final Vector vec = result.getTarget().multiply(.45);
             final Location loc = caster.getEyeLocation().clone().add(0, -.3, 0);
             int ti = 0;
 
             public void run() {
-                if (ti++ > 25) {
-                    handler.close();
+                if (ti++ > 25)
                     return;
-                }
 
                 loc.getWorld().playSound(loc, Sounds.BLOCK_GLASS_BREAK, 2, 1);
                 List<Entity> entities = UtilityMethods.getNearbyChunkEntities(loc);
                 for (int j = 0; j < 3; j++) {
                     loc.add(vec);
-                    if (loc.getBlock().getType().isSolid()) {
-                        handler.close();
+                    if (loc.getBlock().getType().isSolid())
                         return;
-                    }
 
                     /*
                      * has a different particle effect since SNOW_DIG is not the
@@ -86,11 +82,11 @@ public class Ice_Crystal extends SkillHandler<VectorSkillResult> {
                             skillMeta.getCaster().attack((LivingEntity) entity, skillMeta.getParameter("damage"), damageTypes);
                             ((LivingEntity) entity).addPotionEffect(new PotionEffect(VPotionEffectType.SLOWNESS.get(),
                                     (int) (skillMeta.getParameter("duration") * 20), (int) skillMeta.getParameter("amplifier")));
-                            handler.close();
                             return;
                         }
                 }
+                SchedulerAdapter.get().runAtLocationLater(MythicLib.plugin, loc, this, 1);
             }
-        });
+        }.run();
     }
 }

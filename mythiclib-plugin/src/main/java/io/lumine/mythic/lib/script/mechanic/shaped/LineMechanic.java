@@ -8,8 +8,8 @@ import io.lumine.mythic.lib.script.util.expression.numeric.NumericExpression;
 import io.lumine.mythic.lib.skill.SkillMetadata;
 import io.lumine.mythic.lib.util.configobject.ConfigObject;
 import io.lumine.mythic.lib.util.lang3.Validate;
+import io.lumine.mythic.lib.util.scheduler.SchedulerAdapter;
 import org.bukkit.Location;
-import org.bukkit.scheduler.BukkitRunnable;
 import org.bukkit.util.Vector;
 import org.jetbrains.annotations.NotNull;
 
@@ -64,7 +64,7 @@ public class LineMechanic extends Mechanic {
         }
 
         // Draws line in time
-        new BukkitRunnable() {
+        new Object() {
 
             // Distance counter
             double dist = 0;
@@ -72,7 +72,6 @@ public class LineMechanic extends Mechanic {
             public void run() {
                 for (int i = 0; i < pointsPerTick; i++) {
                     if (dist > maxDist) {
-                        cancel();
                         if (onEnd != null) onEnd.cast(meta.clone(target.clone()));
                         return;
                     }
@@ -81,7 +80,9 @@ public class LineMechanic extends Mechanic {
                     onTick.cast(meta.clone(inter));
                     dist += step;
                 }
+
+                SchedulerAdapter.get().runAtLocationLater(MythicLib.plugin, source, this::run, 1);
             }
-        }.runTaskTimer(MythicLib.plugin, 0, 1);
+        }.run();
     }
 }

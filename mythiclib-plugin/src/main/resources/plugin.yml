@@ -2,6 +2,7 @@ name: MythicLib
 author: Indyuce
 main: io.lumine.mythic.lib.MythicLib
 api-version: 1.14
+folia-supported: true
 version: ${project.version}
 description: ${project.description}
 website: www.phoenixdevt.fr

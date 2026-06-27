@@ -28,7 +28,7 @@ import io.lumine.mythic.lib.skill.trigger.TriggerMetadata;
 import io.lumine.mythic.lib.skill.trigger.TriggerType;
 import io.lumine.mythic.lib.util.TemporaryHandler;
 import io.lumine.mythic.lib.util.lang3.Validate;
-import org.bukkit.Bukkit;
+import io.lumine.mythic.lib.util.scheduler.SchedulerAdapter;
 import org.bukkit.GameMode;
 import org.bukkit.OfflinePlayer;
 import org.bukkit.entity.Entity;
@@ -159,7 +159,7 @@ public class MMOPlayerData {
 
         // Only clear the Player instance a few ticks later
         // TODO improve this, only clear once the session has been closed
-        Bukkit.getScheduler().runTaskLater(MythicLib.plugin, () -> {
+        SchedulerAdapter.get().runTaskLater(MythicLib.plugin, () -> {
 
             // Ignore if player logged in again
             if (this.isOnline()) return;

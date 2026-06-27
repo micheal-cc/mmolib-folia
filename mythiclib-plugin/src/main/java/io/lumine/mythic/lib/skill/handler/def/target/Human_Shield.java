@@ -10,6 +10,7 @@ import io.lumine.mythic.lib.skill.handler.BuiltinSkillHandler;
 import io.lumine.mythic.lib.skill.handler.SkillHandler;
 import io.lumine.mythic.lib.skill.result.def.TargetSkillResult;
 import io.lumine.mythic.lib.util.TemporaryHandler;
+import io.lumine.mythic.lib.util.scheduler.SchedulerAdapter;
 import io.lumine.mythic.lib.version.Attributes;
 import io.lumine.mythic.lib.version.Sounds;
 import io.lumine.mythic.lib.version.VParticle;
@@ -18,9 +19,7 @@ import org.bukkit.entity.LivingEntity;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
-import org.bukkit.scheduler.BukkitRunnable;
 import org.jetbrains.annotations.NotNull;
-import org.jetbrains.annotations.Nullable;
 
 @BuiltinSkillHandler(mods = {"reduction", "redirect", "duration", "low"})
 public class Human_Shield extends SkillHandler<TargetSkillResult> {
@@ -47,6 +46,7 @@ public class Human_Shield extends SkillHandler<TargetSkillResult> {
         private final double damageCoefficient, redirectRate, duration, minimumHealthPercentage;
 
         private int j;
+        private boolean cancelled;
 
         public Handler(MMOPlayerData caster, Player target, double reduction, double redirect, double duration, double low) {
             super(caster);
@@ -59,24 +59,26 @@ public class Human_Shield extends SkillHandler<TargetSkillResult> {
             this.duration = duration * 20;
             minimumHealthPercentage = low / 100;
 
-            runTask(r -> r.runTaskTimer(MythicLib.plugin, 0, 1));
+            SchedulerAdapter.get().runAtEntityLater(MythicLib.plugin, target, this::tick, 1);
         }
 
         @Override
-        protected @Nullable BukkitRunnable newTask() {
-            return new BukkitRunnable() {
+        protected void onClose() {
+            cancelled = true;
+        }
 
-                @Override
-                public void run() {
-                    if (UtilityMethods.isInvalidated(target) || j++ >= duration) {
-                        Handler.this.close();
-                        return;
-                    }
+        private void tick() {
+            if (cancelled) return;
 
-                    double a = (double) j / 5;
-                    target.getWorld().spawnParticle(VParticle.HAPPY_VILLAGER.get(), target.getLocation().add(Math.cos(a), 1 + Math.sin(a / 3) / 1.3, Math.sin(a)), 0);
-                }
-            };
+            if (UtilityMethods.isInvalidated(target) || j++ >= duration) {
+                close();
+                return;
+            }
+
+            double a = (double) j / 5;
+            target.getWorld().spawnParticle(VParticle.HAPPY_VILLAGER.get(), target.getLocation().add(Math.cos(a), 1 + Math.sin(a / 3) / 1.3, Math.sin(a)), 0);
+
+            SchedulerAdapter.get().runAtEntityLater(MythicLib.plugin, target, this::tick, 1);
         }
 
         @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)

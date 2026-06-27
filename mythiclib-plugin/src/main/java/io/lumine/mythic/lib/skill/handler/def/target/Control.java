@@ -8,6 +8,7 @@ import io.lumine.mythic.lib.skill.handler.BuiltinSkillHandler;
 import io.lumine.mythic.lib.skill.handler.SkillHandler;
 import io.lumine.mythic.lib.skill.result.def.TargetSkillResult;
 import io.lumine.mythic.lib.util.TemporaryHandler;
+import io.lumine.mythic.lib.util.scheduler.SchedulerAdapter;
 import io.lumine.mythic.lib.version.Sounds;
 import io.lumine.mythic.lib.version.VParticle;
 import io.lumine.mythic.lib.version.VPotionEffectType;
@@ -16,10 +17,8 @@ import org.bukkit.entity.LivingEntity;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.potion.PotionEffect;
-import org.bukkit.scheduler.BukkitRunnable;
 import org.bukkit.util.Vector;
 import org.jetbrains.annotations.NotNull;
-import org.jetbrains.annotations.Nullable;
 
 @BuiltinSkillHandler(mods = {"knockback", "duration"})
 public class Control extends SkillHandler<TargetSkillResult> {
@@ -47,6 +46,7 @@ public class Control extends SkillHandler<TargetSkillResult> {
         private final double f, d;
 
         private int j;
+        private boolean cancelled;
 
         public Handler(PlayerMetadata caster, LivingEntity entity, double force, double duration) {
             super(caster.getData());
@@ -57,23 +57,26 @@ public class Control extends SkillHandler<TargetSkillResult> {
             d = duration * 20;
             f = force;
 
-            runTask(r -> r.runTaskTimer(MythicLib.plugin, 0, 1));
+            SchedulerAdapter.get().runAtEntityLater(MythicLib.plugin, entity, this::tick, 1);
         }
 
         @Override
-        protected @Nullable BukkitRunnable newTask() {
-            return new BukkitRunnable() {
-                @Override
-                public void run() {
-                    if (entity.isDead() || j++ >= d) {
-                        Handler.this.close();
-                        return;
-                    }
+        protected void onClose() {
+            cancelled = true;
+        }
 
-                    double a = (double) j / 3;
-                    entity.getWorld().spawnParticle(VParticle.WITCH.get(), entity.getLocation().add(Math.cos(a), entity.getHeight() / 2, Math.sin(a)), 0);
-                }
-            };
+        private void tick() {
+            if (cancelled) return;
+
+            if (entity.isDead() || j++ >= d) {
+                close();
+                return;
+            }
+
+            double a = (double) j / 3;
+            entity.getWorld().spawnParticle(VParticle.WITCH.get(), entity.getLocation().add(Math.cos(a), entity.getHeight() / 2, Math.sin(a)), 0);
+
+            SchedulerAdapter.get().runAtEntityLater(MythicLib.plugin, entity, this::tick, 1);
         }
 
         @EventHandler

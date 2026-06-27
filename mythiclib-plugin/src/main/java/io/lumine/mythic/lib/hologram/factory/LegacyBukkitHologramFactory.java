@@ -4,6 +4,7 @@ import com.google.common.base.Preconditions;
 import io.lumine.mythic.lib.MythicLib;
 import io.lumine.mythic.lib.hologram.Hologram;
 import io.lumine.mythic.lib.hologram.HologramFactory;
+import io.lumine.mythic.lib.util.scheduler.SchedulerAdapter;
 import org.bukkit.Bukkit;
 import org.bukkit.Chunk;
 import org.bukkit.Location;
@@ -25,7 +26,7 @@ import java.util.Objects;
 public class LegacyBukkitHologramFactory implements HologramFactory {
 
     public LegacyBukkitHologramFactory() {
-        Bukkit.getScheduler().runTaskLater(MythicLib.plugin, this::clearPreviousEntities, 20L);
+        SchedulerAdapter.get().runTaskLater(MythicLib.plugin, this::clearPreviousEntities, 20L);
     }
 
     @NotNull

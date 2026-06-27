@@ -9,6 +9,7 @@ import io.lumine.mythic.lib.skill.handler.SkillHandler;
 import io.lumine.mythic.lib.skill.result.def.TargetSkillResult;
 import io.lumine.mythic.lib.util.ParabolicProjectile;
 import io.lumine.mythic.lib.util.TemporaryHandler;
+import io.lumine.mythic.lib.util.scheduler.SchedulerAdapter;
 import io.lumine.mythic.lib.version.Sounds;
 import io.lumine.mythic.lib.version.VParticle;
 import org.bukkit.Location;
@@ -16,9 +17,7 @@ import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
-import org.bukkit.scheduler.BukkitRunnable;
 import org.jetbrains.annotations.NotNull;
-import org.jetbrains.annotations.Nullable;
 
 @BuiltinSkillHandler(mods = {"knockback", "duration"})
 public class Telekinesy extends SkillHandler<TargetSkillResult> {
@@ -46,6 +45,7 @@ public class Telekinesy extends SkillHandler<TargetSkillResult> {
         private final double d, f;
 
         private int j;
+        private boolean cancelled;
 
         public Handler(MMOPlayerData caster, Entity entity, double duration, double force) {
             super(caster);
@@ -57,27 +57,30 @@ public class Telekinesy extends SkillHandler<TargetSkillResult> {
             f = force;
             this.duration = (long) (20 * duration);
 
-            runTask(r -> r.runTaskTimer(MythicLib.plugin, 0, 1));
+            SchedulerAdapter.get().runAtEntityLater(MythicLib.plugin, caster.getPlayer(), this::tick, 1);
         }
 
         @Override
-        protected @Nullable BukkitRunnable newTask() {
-            return new BukkitRunnable() {
-                @Override
-                public void run() {
-                    if (entity.isDead() || j++ >= duration) {
-                        Handler.this.close();
-                        return;
-                    }
+        protected void onClose() {
+            cancelled = true;
+        }
 
-                    if (j % 8 == 0)
-                        new ParabolicProjectile(caster.getPlayer().getEyeLocation(), entity.getLocation().add(0, entity.getHeight() / 2, 0), VParticle.WITCH.get());
+        private void tick() {
+            if (cancelled) return;
 
-                    Location loc = caster.getPlayer().getEyeLocation().add(caster.getPlayer().getEyeLocation().getDirection().multiply(d));
-                    entity.setVelocity(loc.subtract(entity.getLocation().add(0, entity.getHeight() / 2, 0)).toVector().multiply(2));
-                    entity.setFallDistance(0);
-                }
-            };
+            if (entity.isDead() || j++ >= duration) {
+                close();
+                return;
+            }
+
+            if (j % 8 == 0)
+                new ParabolicProjectile(caster.getPlayer().getEyeLocation(), entity.getLocation().add(0, entity.getHeight() / 2, 0), VParticle.WITCH.get());
+
+            Location loc = caster.getPlayer().getEyeLocation().add(caster.getPlayer().getEyeLocation().getDirection().multiply(d));
+            entity.setVelocity(loc.subtract(entity.getLocation().add(0, entity.getHeight() / 2, 0)).toVector().multiply(2));
+            entity.setFallDistance(0);
+
+            SchedulerAdapter.get().runAtEntityLater(MythicLib.plugin, caster.getPlayer(), this::tick, 1);
         }
 
         @EventHandler

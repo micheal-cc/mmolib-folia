@@ -23,7 +23,7 @@ public class TrHologramFactory implements HologramFactory {
         Hologram hologram = TrHologramAPI.builder(loc)
                 .append(format)
                 .build();
-        Bukkit.getScheduler().scheduleSyncDelayedTask(MythicLib.plugin, hologram::destroy, 20L);
+        SchedulerAdapter.get().runAtLocationLater(MythicLib.plugin, loc, hologram::destroy, 20L);
     }*/
 
     @NotNull

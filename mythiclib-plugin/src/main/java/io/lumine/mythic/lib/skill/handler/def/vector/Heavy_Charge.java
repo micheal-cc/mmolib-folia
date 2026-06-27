@@ -1,19 +1,19 @@
 package io.lumine.mythic.lib.skill.handler.def.vector;
 
+import io.lumine.mythic.lib.MythicLib;
 import io.lumine.mythic.lib.UtilityMethods;
 import io.lumine.mythic.lib.damage.DamageType;
 import io.lumine.mythic.lib.skill.SkillMetadata;
 import io.lumine.mythic.lib.skill.handler.BuiltinSkillHandler;
 import io.lumine.mythic.lib.skill.handler.SkillHandler;
 import io.lumine.mythic.lib.skill.result.def.VectorSkillResult;
-import io.lumine.mythic.lib.util.TemporaryHandler;
+import io.lumine.mythic.lib.util.scheduler.SchedulerAdapter;
 import io.lumine.mythic.lib.version.Sounds;
 import io.lumine.mythic.lib.version.VParticle;
 import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.LivingEntity;
 import org.bukkit.entity.Player;
-import org.bukkit.scheduler.BukkitRunnable;
 import org.bukkit.util.Vector;
 import org.jetbrains.annotations.NotNull;
 
@@ -40,15 +40,13 @@ public class Heavy_Charge extends SkillHandler<VectorSkillResult> {
 
         double knockback = skillMeta.getParameter("knockback");
 
-        TemporaryHandler.timerTask(skillMeta.getCaster().getData(), 1, handler -> new BukkitRunnable() {
+        SchedulerAdapter.get().runAtEntity(MythicLib.plugin, caster, new Runnable() {
             final Vector vec = result.getTarget().setY(-1);
             double ti = 0;
 
             public void run() {
-                if (ti++ > 20) {
-                    handler.close();
+                if (ti++ > 20)
                     return;
-                }
 
                 if (ti < 9) {
                     caster.setVelocity(vec);
@@ -62,9 +60,9 @@ public class Heavy_Charge extends SkillHandler<VectorSkillResult> {
                         target.setVelocity(caster.getVelocity().setY(0.3).multiply(1.7 * knockback));
                         caster.setVelocity(caster.getVelocity().setX(0).setY(0).setZ(0));
                         skillMeta.getCaster().attack((LivingEntity) target, skillMeta.getParameter("damage"), damageTypes);
-                        handler.close();
-                        break;
+                        return;
                     }
+                SchedulerAdapter.get().runAtEntityLater(MythicLib.plugin, caster, this, 1);
             }
         });
     }

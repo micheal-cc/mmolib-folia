@@ -2,8 +2,9 @@ package io.lumine.mythic.lib.hologram;
 
 import io.lumine.mythic.lib.MythicLib;
 import io.lumine.mythic.lib.util.IndicatorConfig;
+import io.lumine.mythic.lib.util.scheduler.ScheduledTaskWrapper;
+import io.lumine.mythic.lib.util.scheduler.SchedulerAdapter;
 import org.bukkit.Location;
-import org.bukkit.scheduler.BukkitRunnable;
 import org.bukkit.util.Vector;
 import org.jetbrains.annotations.NotNull;
 
@@ -18,31 +19,30 @@ public abstract class Hologram {
     public abstract void updateLocation(@NotNull Location loc);
 
     public void flyOut(@NotNull IndicatorConfig settings, @NotNull Vector dir) {
-        new BukkitRunnable() {
-            final Location loc = getLocation().clone();
-            double v = 6 * settings.initialUpwardVelocity; // Initial upward velocity
-            int ticks = 0; // Counter
+        final Location loc = getLocation().clone();
+        final double[] v = {6 * settings.initialUpwardVelocity}; // Initial upward velocity
+        final int[] ticks = {0}; // Counter
+        final double acc = -10 * settings.gravity; // Downwards acceleration
+        final double DT = 3d / 20d; // Delta_t used to integrate acceleration and velocity
+        final ScheduledTaskWrapper[] task = new ScheduledTaskWrapper[1];
 
-            private final double acc = -10 * settings.gravity; // Downwards acceleration
-            private static final double DT = 3d / 20d; // Delta_t used to integrate acceleration and velocity
+        task[0] = SchedulerAdapter.get().runTaskTimer(MythicLib.plugin, () -> {
 
-            @Override
-            public void run() {
+            if (ticks[0] == 0) dir.multiply(2 * settings.radialVelocity);
 
-                if (ticks == 0) dir.multiply(2 * settings.radialVelocity);
-
-                // Remove hologram when reaching end of life
-                if (ticks++ * settings.tickPeriod >= settings.lifespan) {
-                    despawn();
-                    cancel();
-                    return;
-                }
-
-                v += acc * DT;
-                loc.add(dir.getX() * DT, v * DT, dir.getZ() * DT);
-                updateLocation(loc);
+            // Remove hologram when reaching end of life
+            if (ticks[0]++ * settings.tickPeriod >= settings.lifespan) {
+                if (SchedulerAdapter.isFolia()) SchedulerAdapter.get().runAtLocation(MythicLib.plugin, loc, this::despawn);
+                else despawn();
+                if (task[0] != null) task[0].cancel();
+                return;
             }
-        }.runTaskTimer(MythicLib.plugin, 0, settings.tickPeriod);
+
+            v[0] += acc * DT;
+            loc.add(dir.getX() * DT, v[0] * DT, dir.getZ() * DT);
+            if (SchedulerAdapter.isFolia()) SchedulerAdapter.get().runAtLocation(MythicLib.plugin, loc, () -> updateLocation(loc));
+            else updateLocation(loc);
+        }, 0, settings.tickPeriod);
     }
 
     public abstract void updateLines(List<String> lines);

@@ -1,12 +1,13 @@
 package io.lumine.mythic.lib.skill.handler.def.location;
 
+import io.lumine.mythic.lib.MythicLib;
 import io.lumine.mythic.lib.UtilityMethods;
 import io.lumine.mythic.lib.damage.DamageType;
 import io.lumine.mythic.lib.skill.SkillMetadata;
 import io.lumine.mythic.lib.skill.handler.BuiltinSkillHandler;
 import io.lumine.mythic.lib.skill.handler.SkillHandler;
 import io.lumine.mythic.lib.skill.result.def.LocationSkillResult;
-import io.lumine.mythic.lib.util.TemporaryHandler;
+import io.lumine.mythic.lib.util.scheduler.SchedulerAdapter;
 import io.lumine.mythic.lib.version.Sounds;
 import io.lumine.mythic.lib.version.VParticle;
 import org.bukkit.Color;
@@ -16,7 +17,6 @@ import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.LivingEntity;
 import org.bukkit.entity.Player;
-import org.bukkit.scheduler.BukkitRunnable;
 import org.jetbrains.annotations.NotNull;
 
 import java.util.List;
@@ -44,16 +44,14 @@ public class Contamination extends SkillHandler<LocationSkillResult> {
         double duration = Math.min(30, skillMeta.getParameter("duration")) * 20;
 
         loc.add(0, .1, 0);
-        TemporaryHandler.timerTask(skillMeta.getCaster().getData(), 1, handler -> new BukkitRunnable() {
+        new Object() {
             final double dps = skillMeta.getParameter("damage") / 2;
             double ti = 0;
             int j = 0;
 
-            public void run() {
-                if (++j >= duration) {
-                    handler.close();
+            void run() {
+                if (++j >= duration)
                     return;
-                }
 
                 loc.getWorld().spawnParticle(VParticle.REDSTONE.get(), loc.clone().add(Math.cos(ti / 3) * 5, 0, Math.sin(ti / 3) * 5), 1,
                         new Particle.DustOptions(Color.PURPLE, 1));
@@ -70,7 +68,9 @@ public class Contamination extends SkillHandler<LocationSkillResult> {
                         if (UtilityMethods.canTarget(caster, entity) && entity.getLocation().distanceSquared(loc) <= 25)
                             skillMeta.getCaster().attack((LivingEntity) entity, dps, false, damageTypes);
                 }
+
+                SchedulerAdapter.get().runAtLocationLater(MythicLib.plugin, loc, this::run, 1);
             }
-        });
+        }.run();
     }
 }

@@ -15,7 +15,7 @@ import io.lumine.mythic.lib.player.PlayerMetadata;
 import io.lumine.mythic.lib.player.skill.PassiveSkill;
 import io.lumine.mythic.lib.skill.trigger.TriggerMetadata;
 import io.lumine.mythic.lib.skill.trigger.TriggerType;
-import org.bukkit.Bukkit;
+import io.lumine.mythic.lib.util.scheduler.SchedulerAdapter;
 import org.bukkit.Material;
 import org.bukkit.entity.Player;
 import org.bukkit.entity.Trident;
@@ -40,7 +40,7 @@ import java.util.Collection;
 
 public class SkillTriggers implements Listener {
     public SkillTriggers() {
-        Bukkit.getScheduler().runTaskTimer(MythicLib.plugin, () -> MMOPlayerData.forEachPlaying(online -> online.getPassiveSkillMap().tickTimerSkills()), 0, 1);
+        SchedulerAdapter.get().runTaskTimer(MythicLib.plugin, () -> MMOPlayerData.forEachPlaying(online -> online.getPassiveSkillMap().tickTimerSkills()), 0, 1);
     }
 
     @EventHandler

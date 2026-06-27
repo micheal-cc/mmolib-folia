@@ -9,6 +9,7 @@ import io.lumine.mythic.lib.skill.handler.BuiltinSkillHandler;
 import io.lumine.mythic.lib.skill.handler.SkillHandler;
 import io.lumine.mythic.lib.skill.result.def.VectorSkillResult;
 import io.lumine.mythic.lib.util.TemporaryHandler;
+import io.lumine.mythic.lib.util.scheduler.SchedulerAdapter;
 import io.lumine.mythic.lib.version.Attributes;
 import io.lumine.mythic.lib.version.Sounds;
 import io.lumine.mythic.lib.version.VParticle;
@@ -16,7 +17,6 @@ import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.entity.*;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.entity.EntityDeathEvent;
-import org.bukkit.scheduler.BukkitRunnable;
 import org.bukkit.util.Vector;
 import org.jetbrains.annotations.NotNull;
 
@@ -88,12 +88,7 @@ public class Explosive_Turkey extends SkillHandler<VectorSkillResult> {
             this.knockback = skillMeta.getParameter("knockback");
             this.trajRatio = chicken.getVelocity().getX() / chicken.getVelocity().getZ();
 
-            runTask(runnable -> runnable.runTaskTimer(MythicLib.plugin, 0, 1));
-        }
-
-        @Override
-        protected BukkitRunnable newTask() {
-            return new BukkitRunnable() {
+            SchedulerAdapter.get().runAtEntity(MythicLib.plugin, chicken, new Runnable() {
                 int ti = 0;
 
                 public void run() {
@@ -122,9 +117,11 @@ public class Explosive_Turkey extends SkillHandler<VectorSkillResult> {
                                 entity.setVelocity(entity.getLocation().toVector().subtract(chicken.getLocation().toVector()).multiply(.1 * knockback)
                                         .setY(.4 * knockback));
                             }
+                        return;
                     }
+                    SchedulerAdapter.get().runAtEntityLater(MythicLib.plugin, chicken, this, 1);
                 }
-            };
+            });
         }
 
         @Override

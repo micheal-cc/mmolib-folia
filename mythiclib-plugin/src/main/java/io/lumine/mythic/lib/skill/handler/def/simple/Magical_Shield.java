@@ -8,6 +8,7 @@ import io.lumine.mythic.lib.skill.handler.BuiltinSkillHandler;
 import io.lumine.mythic.lib.skill.handler.SkillHandler;
 import io.lumine.mythic.lib.skill.result.def.SimpleSkillResult;
 import io.lumine.mythic.lib.util.TemporaryHandler;
+import io.lumine.mythic.lib.util.scheduler.SchedulerAdapter;
 import io.lumine.mythic.lib.version.Sounds;
 import io.lumine.mythic.lib.version.VParticle;
 import org.bukkit.Color;
@@ -16,9 +17,7 @@ import org.bukkit.Particle;
 import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
-import org.bukkit.scheduler.BukkitRunnable;
 import org.jetbrains.annotations.NotNull;
-import org.jetbrains.annotations.Nullable;
 
 @BuiltinSkillHandler(mods = {"power", "radius", "duration"})
 public class Magical_Shield extends SkillHandler<SimpleSkillResult> {
@@ -43,6 +42,7 @@ public class Magical_Shield extends SkillHandler<SimpleSkillResult> {
     static class Handler extends TemporaryHandler {
         private final Location loc;
         private final double radiusSquared, power;
+        private volatile boolean closed;
 
         public Handler(MMOPlayerData playerData, double duration, double radius, double power) {
             super(playerData);
@@ -55,23 +55,27 @@ public class Magical_Shield extends SkillHandler<SimpleSkillResult> {
 
             caster.getWorld().playSound(caster.getLocation(), Sounds.ENTITY_ENDERMAN_TELEPORT, 3, 0);
 
-            runTask(runnable -> runnable.runTaskTimer(MythicLib.plugin, 0, 3));
+            SchedulerAdapter.get().runAtLocationLater(MythicLib.plugin, loc, this::run, 3);
 
             closeAfter((long) (duration * 20));
         }
 
+        private void run() {
+            if (closed)
+                return;
+
+            for (double j = 0; j < Math.PI / 2; j += Math.PI / (28 + RANDOM.nextInt(5)))
+                for (double i = 0; i < Math.PI * 2; i += Math.PI / (14 + RANDOM.nextInt(5)))
+                    loc.getWorld().spawnParticle(VParticle.REDSTONE.get(),
+                            loc.clone().add(2.5 * Math.cos(i + j) * Math.sin(j), 2.5 * Math.cos(j), 2.5 * Math.sin(i + j) * Math.sin(j)), 1,
+                            new Particle.DustOptions(Color.FUCHSIA, 1));
+
+            SchedulerAdapter.get().runAtLocationLater(MythicLib.plugin, loc, this::run, 3);
+        }
+
         @Override
-        protected @Nullable BukkitRunnable newTask() {
-            return new BukkitRunnable() {
-                @Override
-                public void run() {
-                    for (double j = 0; j < Math.PI / 2; j += Math.PI / (28 + RANDOM.nextInt(5)))
-                        for (double i = 0; i < Math.PI * 2; i += Math.PI / (14 + RANDOM.nextInt(5)))
-                            loc.getWorld().spawnParticle(VParticle.REDSTONE.get(),
-                                    loc.clone().add(2.5 * Math.cos(i + j) * Math.sin(j), 2.5 * Math.cos(j), 2.5 * Math.sin(i + j) * Math.sin(j)), 1,
-                                    new Particle.DustOptions(Color.FUCHSIA, 1));
-                }
-            };
+        protected void onClose() {
+            closed = true;
         }
 
         @EventHandler

@@ -10,9 +10,8 @@ import io.lumine.mythic.lib.player.modifier.PlayerModifier;
 import io.lumine.mythic.lib.util.Closeable;
 import io.lumine.mythic.lib.util.configobject.ConfigObject;
 import io.lumine.mythic.lib.util.lang3.Validate;
-import org.bukkit.Bukkit;
+import io.lumine.mythic.lib.util.scheduler.SchedulerAdapter;
 import org.bukkit.entity.Player;
-import org.bukkit.scheduler.BukkitTask;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -55,28 +54,35 @@ public abstract class ParticleEffect extends PlayerModifier implements Closeable
 
     //region Bukkit Task
 
-    @Nullable(value = "not null when started")
-    private BukkitTask runningTask;
+    private boolean started;
 
     public boolean isStarted() {
-        return runningTask != null;
+        return started;
     }
 
     @NotNull
     public ParticleEffect start() {
-        if (runningTask != null) return this;
+        if (started) return this;
 
         Validate.notNull(playerData, "No player data bound");
         this.player = playerData.getPlayer(); // Does not work if offline
-        runningTask = Bukkit.getScheduler().runTaskTimer(MythicLib.plugin, this::tick, 0, getType().getPeriod());
+        started = true;
+        scheduleTick();
         return this;
     }
 
-    public void stop() {
-        if (runningTask == null) return;
+    private void scheduleTick() {
+        SchedulerAdapter.get().runAtEntityLater(MythicLib.plugin, player, () -> {
+            if (!started) return;
+            tick();
+            scheduleTick();
+        }, getType().getPeriod());
+    }
 
-        runningTask.cancel();
-        runningTask = null;
+    public void stop() {
+        if (!started) return;
+
+        started = false;
         this.player = null; // Avoid memory leak
     }
 

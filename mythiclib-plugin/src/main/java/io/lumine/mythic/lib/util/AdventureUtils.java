@@ -1,10 +1,10 @@
 package io.lumine.mythic.lib.util;
 
 import io.lumine.mythic.lib.MythicLib;
+import io.lumine.mythic.lib.util.scheduler.SchedulerAdapter;
 import org.bukkit.Bukkit;
 import org.bukkit.ChatColor;
 import org.bukkit.inventory.meta.ItemMeta;
-import org.bukkit.scheduler.BukkitRunnable;
 import org.jetbrains.annotations.NotNull;
 
 import java.awt.*;
@@ -65,12 +65,7 @@ public class AdventureUtils {
             runnable.run();
             return;
         }
-        new BukkitRunnable() {
-            @Override
-            public void run() {
-                runnable.run();
-            }
-        }.runTaskAsynchronously(MythicLib.plugin);
+        SchedulerAdapter.get().runTaskAsynchronously(MythicLib.plugin, runnable);
     }
 
     /**
@@ -84,16 +79,13 @@ public class AdventureUtils {
         if (!Bukkit.isPrimaryThread())
             return CompletableFuture.completedFuture(supplier.get());
         CompletableFuture<U> future = new CompletableFuture<>();
-        new BukkitRunnable() {
-            @Override
-            public void run() {
-                try {
-                    future.complete(supplier.get());
-                } catch (Exception e) {
-                    future.completeExceptionally(e);
-                }
+        SchedulerAdapter.get().runTaskAsynchronously(MythicLib.plugin, () -> {
+            try {
+                future.complete(supplier.get());
+            } catch (Exception e) {
+                future.completeExceptionally(e);
             }
-        }.runTaskAsynchronously(MythicLib.plugin);
+        });
         return future;
     }
 
