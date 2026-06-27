@@ -32,14 +32,20 @@ public class MythicGlowModule implements GlowModule {
     public void enable() {
         Scoreboard scoreboard = Bukkit.getServer().getScoreboardManager().getMainScoreboard();
 
-        // Register teams
-        for (ChatColor color : ChatColor.values())
-            if (color.isColor()) {
-                final String teamName = getTeamName(color);
-                final Team team = scoreboard.getTeam(teamName) == null ? scoreboard.registerNewTeam(teamName) : scoreboard.getTeam(teamName);
-                team.setColor(color);
-                scoreboardTeams.put(color, team);
-            }
+        // Register teams. Folia (and some Paper forks) forbid editing the main
+        // scoreboard, in which case colored glowing is gracefully disabled
+        try {
+            for (ChatColor color : ChatColor.values())
+                if (color.isColor()) {
+                    final String teamName = getTeamName(color);
+                    final Team team = scoreboard.getTeam(teamName) == null ? scoreboard.registerNewTeam(teamName) : scoreboard.getTeam(teamName);
+                    team.setColor(color);
+                    scoreboardTeams.put(color, team);
+                }
+        } catch (UnsupportedOperationException exception) {
+            scoreboardTeams.clear();
+            MythicLib.plugin.getLogger().warning("Could not register glow teams (unsupported on this server), colored glowing is disabled");
+        }
     }
 
     private String getTeamName(ChatColor color) {
@@ -55,7 +61,9 @@ public class MythicGlowModule implements GlowModule {
     @Override
     public void setGlowing(Entity entity, ChatColor color) {
         Validate.isTrue(color.isColor(), "Not a color");
-        scoreboardTeams.get(color).addEntry(entity.getUniqueId().toString());
+        final Team team = scoreboardTeams.get(color);
+        if (team != null)
+            team.addEntry(entity.getUniqueId().toString());
         entity.getPersistentDataContainer().set(COLOR_TAG_PATH, PersistentDataType.STRING, color.name());
         entity.setGlowing(true);
     }
