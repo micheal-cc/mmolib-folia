@@ -111,9 +111,11 @@ public class BukkitHologramFactory implements HologramFactory /*, Listener*/ {
             if (loc.distanceSquared(newLoc) < EPSILON) return;
             loc = newLoc.clone();
 
+            boolean folia = SchedulerAdapter.isFolia();
             Location clone = loc.clone();
             for (TextDisplay textDisplay : getSpawnedEntities()) {
-                textDisplay.teleport(clone);
+                if (folia) textDisplay.teleportAsync(clone);
+                else textDisplay.teleport(clone);
                 clone.subtract(0, LINE_OFFSET, 0);
             }
         }
