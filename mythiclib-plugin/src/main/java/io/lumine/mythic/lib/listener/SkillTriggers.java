@@ -39,8 +39,31 @@ import org.jetbrains.annotations.NotNull;
 import java.util.Collection;
 
 public class SkillTriggers implements Listener {
+    private static final boolean FOLIA = SchedulerAdapter.isFolia();
+
+    private final SchedulerAdapter scheduler = SchedulerAdapter.get();
+
     public SkillTriggers() {
-        SchedulerAdapter.get().runTaskTimer(MythicLib.plugin, () -> MMOPlayerData.forEachPlaying(online -> online.getPassiveSkillMap().tickTimerSkills()), 0, 1);
+        scheduler.runTaskTimer(MythicLib.plugin, () -> MMOPlayerData.forEachPlaying(this::tickPassiveSkills), 0, 1);
+    }
+
+    /**
+     * Timer skills read and mutate the world around the caster, which on Folia is
+     * only legal from the thread owning that player's region. The driving timer runs
+     * on the global region scheduler, so each player's tick is handed to its own
+     * entity scheduler. The session is rechecked inside the hop because the player
+     * may stop playing before the deferred task runs.
+     */
+    private void tickPassiveSkills(@NotNull MMOPlayerData playerData) {
+        if (!FOLIA) {
+            playerData.getPassiveSkillMap().tickTimerSkills();
+            return;
+        }
+
+        if (!playerData.isOnline()) return;
+        scheduler.runAtEntity(MythicLib.plugin, playerData.getPlayer(), () -> {
+            if (playerData.isPlaying()) playerData.getPassiveSkillMap().tickTimerSkills();
+        });
     }
 
     @EventHandler
